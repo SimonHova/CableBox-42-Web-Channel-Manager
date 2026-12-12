@@ -1,0 +1,1972 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cablebox42 // Web Channel Manager (v2)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            crt: {
+              bg: '#0a0d12',
+              panel: '#11161f',
+              card: '#161d29',
+              elevated: '#1d2636',
+              border: '#263247',
+              accent: '#38bdf8',
+              amber: '#f59e0b',
+              emerald: '#10b981',
+              rose: '#f43f5e',
+              violet: '#a855f7'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Subtle broadcast CRT & scrollbar styling */
+    body {
+      background-color: #0a0d12;
+      color: #e2e8f0;
+      background-image: radial-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 0);
+      background-size: 24px 24px;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1118;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #263247;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #384966;
+    }
+    .crt-scanline {
+      background: linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0),
+        rgba(255, 255, 255, 0) 50%,
+        rgba(0, 0, 0, 0.25) 50%,
+        rgba(0, 0, 0, 0.25)
+      );
+      background-size: 100% 4px;
+    }
+    .badge-glow {
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.18);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Broadcast Control Header -->
+  <header class="sticky top-0 z-30 bg-crt-panel/95 backdrop-blur border-b border-crt-border px-4 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand / Repo Banner -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-amber-500/20 border border-sky-500/40 flex items-center justify-center relative overflow-hidden">
+          <div class="crt-scanline absolute inset-0 pointer-events-none"></div>
+          <span class="font-mono font-bold text-sky-400 text-sm tracking-tighter">CB42</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">script.cablebox42</h1>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              WEB CHANNEL MANAGER · SCHEMA v2
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 flex items-center gap-2">
+            <span>Standalone Lineup Editor for Kodi</span>
+            <span class="text-slate-600">•</span>
+            <a href="https://github.com/SeadogMcGrog/script.cablebox42" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:text-sky-300 underline decoration-sky-500/40">
+              SeadogMcGrog/script.cablebox42
+            </a>
+          </p>
+        </div>
+      </div>
+
+      <!-- Global Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-validate" onclick="openValidationModal()" class="px-3 py-2 rounded-lg text-xs font-medium bg-crt-card hover:bg-crt-elevated border border-crt-border text-slate-200 flex items-center gap-2 transition">
+          <span id="validation-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="validation-label">Lineup Valid</span>
+        </button>
+
+        <button onclick="openImportModal()" class="px-3 py-2 rounded-lg text-xs font-medium bg-crt-card hover:bg-crt-elevated border border-crt-border text-sky-300 flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Import JSON
+        </button>
+
+        <div class="relative inline-block">
+          <button onclick="togglePresetMenu()" class="px-3 py-2 rounded-lg text-xs font-medium bg-crt-card hover:bg-crt-elevated border border-crt-border text-slate-300 flex items-center gap-1.5 transition">
+            Presets
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div id="preset-menu" class="hidden absolute right-0 mt-1.5 w-52 rounded-xl bg-crt-elevated border border-crt-border shadow-2xl py-1.5 z-50">
+            <button onclick="resetToSample(); togglePresetMenu();" class="w-full text-left px-3.5 py-2 text-xs text-slate-200 hover:bg-sky-500/15 hover:text-sky-300">
+              Reset to Sample Lineup (Ch 2–30)
+            </button>
+            <button onclick="loadBlankConfig(); togglePresetMenu();" class="w-full text-left px-3.5 py-2 text-xs text-slate-200 hover:bg-sky-500/15 hover:text-sky-300">
+              Load Blank Config (Guide + 1 Ch)
+            </button>
+          </div>
+        </div>
+
+        <button onclick="downloadChannelsJson()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-lg shadow-sky-500/20 flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Download channels.json
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Workspace Layout -->
+  <div class="flex-1 max-w-[1600px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-4 p-2 sm:p-4">
+
+    <!-- Left Sidebar: Channel Lineup Roster -->
+    <aside class="lg:col-span-4 xl:col-span-3 bg-crt-panel border border-crt-border rounded-2xl flex flex-col overflow-hidden mb-4 lg:mb-0 lg:h-[calc(100vh-5.5rem)] lg:sticky lg:top-[4.5rem]">
+      <!-- Sidebar Top Controls -->
+      <div class="p-3.5 border-b border-crt-border space-y-2.5 bg-crt-card/50">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold">
+            Channel Lineup (<span id="channel-count">0</span>)
+          </span>
+          <button onclick="addNewChannel()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 flex items-center gap-1 transition">
+            <span>+ Add Channel</span>
+          </button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative">
+          <input id="sidebar-search" type="text" oninput="renderSidebar()" placeholder="Search #, name, callsign..."
+            class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none" />
+          <svg class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        </div>
+
+        <!-- Type Filter Pills -->
+        <div class="flex flex-wrap gap-1" id="type-filters">
+          <button onclick="setTypeFilter('all')" data-filter="all" class="filter-pill px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-500/20 text-sky-300 border border-sky-500/40">All</button>
+          <button onclick="setTypeFilter('network')" data-filter="network" class="filter-pill px-2 py-0.5 rounded-md text-[11px] font-medium bg-crt-bg text-slate-400 border border-crt-border hover:text-slate-200">Network</button>
+          <button onclick="setTypeFilter('movies')" data-filter="movies" class="filter-pill px-2 py-0.5 rounded-md text-[11px] font-medium bg-crt-bg text-slate-400 border border-crt-border hover:text-slate-200">Movies</button>
+          <button onclick="setTypeFilter('guide')" data-filter="guide" class="filter-pill px-2 py-0.5 rounded-md text-[11px] font-medium bg-crt-bg text-slate-400 border border-crt-border hover:text-slate-200">Guide</button>
+          <button onclick="setTypeFilter('weather')" data-filter="weather" class="filter-pill px-2 py-0.5 rounded-md text-[11px] font-medium bg-crt-bg text-slate-400 border border-crt-border hover:text-slate-200">Weather</button>
+        </div>
+      </div>
+
+      <!-- Scrollable Channel List -->
+      <div id="channel-list" class="flex-1 overflow-y-auto divide-y divide-crt-border/60 max-h-[360px] lg:max-h-none">
+        <!-- Populated dynamically -->
+      </div>
+    </aside>
+
+    <!-- Main Editor Workspace -->
+    <main class="lg:col-span-8 xl:col-span-9 bg-crt-panel border border-crt-border rounded-2xl flex flex-col overflow-hidden min-h-[640px]">
+      <!-- Channel Monitor Header -->
+      <div id="editor-header" class="p-4 sm:p-5 border-b border-crt-border bg-gradient-to-r from-crt-card via-crt-panel to-crt-card">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Workspace Navigation Tabs -->
+      <div class="flex overflow-x-auto border-b border-crt-border bg-crt-bg/60 px-2 sm:px-4 gap-1">
+        <button onclick="setActiveTab('general')" id="tab-btn-general" class="tab-btn px-3.5 py-3 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 whitespace-nowrap transition">
+          1. General & Properties
+        </button>
+        <button onclick="setActiveTab('sources')" id="tab-btn-sources" class="tab-btn px-3.5 py-3 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+          2. Sources, Rules & Brand Blocks
+        </button>
+        <button onclick="setActiveTab('slots')" id="tab-btn-slots" class="tab-btn px-3.5 py-3 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+          3. Prime / Fixed Slots
+        </button>
+        <button onclick="setActiveTab('dayparts')" id="tab-btn-dayparts" class="tab-btn px-3.5 py-3 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+          4. Dayparts
+        </button>
+        <button onclick="setActiveTab('json')" id="tab-btn-json" class="tab-btn px-3.5 py-3 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+          5. Raw JSON Inspector
+        </button>
+      </div>
+
+      <!-- Active Tab Content Container -->
+      <div id="tab-content" class="p-4 sm:p-6 flex-1 overflow-y-auto space-y-6">
+        <!-- Populated dynamically -->
+      </div>
+    </main>
+  </div>
+
+  <!-- Import JSON Modal -->
+  <div id="import-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-crt-panel border border-crt-border rounded-2xl max-w-2xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-crt-border pb-3">
+        <h2 class="text-base font-bold text-white">Import Cablebox42 channels.json</h2>
+        <button onclick="closeImportModal()" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
+      </div>
+      <div class="space-y-3">
+        <label class="block">
+          <span class="text-xs font-medium text-slate-300 block mb-1.5">Upload `channels.json` file from your Kodi userdata folder:</span>
+          <input type="file" id="import-file-input" accept=".json,application/json" onchange="handleFileUpload(event)"
+            class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30 bg-crt-bg border border-crt-border rounded-lg p-1.5" />
+        </label>
+        <div>
+          <span class="text-xs font-medium text-slate-300 block mb-1.5">Or paste raw JSON directly below:</span>
+          <textarea id="import-textarea" rows="10" placeholder='{"version": 2, "channels": [...]}'
+            class="w-full bg-crt-bg border border-crt-border rounded-xl p-3 font-mono text-xs text-slate-200 focus:border-sky-500 focus:outline-none"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeImportModal()" class="px-4 py-2 rounded-lg text-xs font-medium bg-crt-card text-slate-300 hover:bg-crt-elevated border border-crt-border">Cancel</button>
+        <button onclick="confirmImportText()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950">Load JSON into Editor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Validation Report Modal -->
+  <div id="validation-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-crt-panel border border-crt-border rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-crt-border pb-3">
+        <h2 class="text-base font-bold text-white">Lineup Diagnostics & Validation</h2>
+        <button onclick="closeValidationModal()" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
+      </div>
+      <div id="validation-report-body" class="space-y-2 max-h-80 overflow-y-auto text-xs"></div>
+      <div class="flex justify-end pt-2">
+        <button onclick="closeValidationModal()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slot Editor Modal -->
+  <div id="slot-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-crt-panel border border-crt-border rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-crt-border pb-3">
+        <h2 id="slot-modal-title" class="text-base font-bold text-white">Edit Scheduled Slot</h2>
+        <button onclick="closeSlotModal()" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
+      </div>
+      <div id="slot-modal-body" class="space-y-3 text-xs max-h-[75vh] overflow-y-auto pr-1"></div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-crt-border">
+        <button onclick="closeSlotModal()" class="px-4 py-2 rounded-lg text-xs font-medium bg-crt-card text-slate-300 hover:bg-crt-elevated border border-crt-border">Cancel</button>
+        <button onclick="saveSlotModal()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950">Save Slot</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PRE-LOADED SAMPLE DATA (Exact schema v2 from user's channels.json)
+    // =========================================================================
+    const SAMPLE_DATA = {
+      "version": 2,
+      "channels": [
+        {"id":"92dd802a","number":2,"name":"TV Guide","type":"guide","sources":[],"dayparts":[],"offair":[],"slots":[],"commercials":false,"midroll":false,"bumps":false,"lineup":"shuffle","slot":30,"callsign":"TG"},
+        {"id":"715a33ff","number":3,"name":"Keystone","type":"network","sources":[{"type":"tvgenre","value":"Comedy"},{"type":"tvgenre","value":"Drama"},{"type":"tvgenre","value":"Crime"},{"type":"tvgenre","value":"Mystery"},{"type":"tvgenre","value":"Action & Adventure"},{"type":"tvgenre","value":"Action"},{"type":"tvgenre","value":"Science Fiction"},{"type":"tvgenre","value":"Sci-Fi & Fantasy"},{"type":"tvgenre","value":"Family"}],"dayparts":[{"label":"Saturday Morning Cartoons","start":"07:00","end":"12:00","days":[5],"sources":[{"type":"tvgenre","value":"Animation"},{"type":"tvgenre","value":"Children"},{"type":"tvgenre","value":"Kids"}],"part":[0,3],"fallback":[{"type":"tvgenre","value":"Family"}]},{"label":"Sunday Movie","start":"13:00","end":"17:00","days":[6],"sources":[{"type":"movies"}],"part":[0,3]},{"label":"Morning News","start":"06:00","end":"09:00","days":"weekdays","sources":[{"type":"tvgenre","value":"News"},{"type":"tvgenre","value":"Talk"}],"part":[0,3]},{"label":"Daytime Game Shows","start":"09:00","end":"12:00","days":"weekdays","sources":[{"type":"tvgenre","value":"Game Show"}],"part":[0,3],"fallback":[{"type":"tvgenre","value":"Reality"}]},{"label":"Afternoon Soaps","start":"12:00","end":"15:00","days":"weekdays","sources":[{"type":"tvgenre","value":"Drama"}],"part":[0,3]},{"label":"After School","start":"15:00","end":"17:00","days":"weekdays","sources":[{"type":"tvgenre","value":"Animation"},{"type":"tvgenre","value":"Children"},{"type":"tvgenre","value":"Kids"},{"type":"tvgenre","value":"Family"}],"part":[0,3]},{"label":"Early Evening","start":"17:00","end":"20:00","days":"all","sources":[{"type":"tvgenre","value":"Comedy"},{"type":"tvgenre","value":"Family"}],"part":[0,3],"not_genres":["Animation","Children","Kids"]},{"label":"Prime Time","start":"20:00","end":"23:00","days":"all","sources":[{"type":"tvgenre","value":"Comedy"},{"type":"tvgenre","value":"Drama"},{"type":"tvgenre","value":"Crime"},{"type":"tvgenre","value":"Mystery"},{"type":"tvgenre","value":"Action & Adventure"},{"type":"tvgenre","value":"Action"},{"type":"tvgenre","value":"Science Fiction"},{"type":"tvgenre","value":"Sci-Fi & Fantasy"},{"type":"tvgenre","value":"Family"}],"part":[0,3],"prime":true,"not_genres":["Animation","Children","Kids"],"own":[{"type":"network","value":["NBC","The WB"],"station_extra":true}]},{"label":"Late Night","start":"23:00","end":"00:00","days":"all","sources":[{"type":"tvgenre","value":"Talk"}],"part":[0,3],"fallback":[{"type":"tvgenre","value":"Comedy"}],"not_genres":["Animation","Children","Kids"]}],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"3f7cad","label":"Colin from Accounts","start":"20:00","minutes":60,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Colin from Accounts"]}],"auto":true},{"id":"c8ea8b","label":"I Think You Should Leave with Tim Robinson","start":"20:00","minutes":30,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["I Think You Should Leave with Tim Robinson"]}],"auto":true},{"id":"e6dfa0","label":"MINDHUNTER","start":"20:00","minutes":60,"days":[1],"order":"inorder","sources":[{"type":"tvshow","value":["MINDHUNTER"]}],"auto":true},{"id":"d7b4c4","label":"Parks and Recreation","start":"20:00","minutes":30,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Parks and Recreation"]}],"auto":true},{"id":"b11e31","label":"Reno 911!","start":"20:00","minutes":30,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["Reno 911!"]}],"auto":true},{"id":"bd0ae0","label":"The Changeling","start":"20:00","minutes":60,"days":[5],"order":"inorder","sources":[{"type":"tvshow","value":["The Changeling"]}],"auto":true},{"id":"e54a52","label":"This Is a Gardening Show","start":"20:00","minutes":30,"days":[6],"order":"inorder","sources":[{"type":"tvshow","value":["This Is a Gardening Show"]}],"auto":true},{"id":"2047d8","label":"Animaniacs","start":"20:30","minutes":30,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Animaniacs"]}],"auto":true},{"id":"279117","label":"Last Week Tonight with John Oliver","start":"20:30","minutes":60,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["Last Week Tonight with John Oliver"]}],"auto":true},{"id":"3aee85","label":"Starstruck","start":"20:30","minutes":30,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["Starstruck"]}],"auto":true},{"id":"66bd55","label":"The Kids in the Hall","start":"20:30","minutes":30,"days":[6],"order":"inorder","sources":[{"type":"tvshow","value":["The Kids in the Hall"]}],"auto":true},{"id":"8f7e05","label":"12 12 12","start":"21:00","minutes":60,"days":[5],"order":"inorder","sources":[{"type":"tvshow","value":["12 12 12"]}],"auto":true},{"id":"507242","label":"Dark Winds","start":"21:00","minutes":60,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Dark Winds"]}],"auto":true},{"id":"62b77c","label":"FROM","start":"21:00","minutes":60,"days":[1],"order":"inorder","sources":[{"type":"tvshow","value":["FROM"]}],"auto":true},{"id":"73cbe9","label":"History of the World: Part II","start":"21:00","minutes":30,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["History of the World: Part II"]}],"auto":true},{"id":"b77605","label":"Parks and Recreation","start":"21:00","minutes":30,"days":[6],"order":"inorder","sources":[{"type":"tvshow","value":["Parks and Recreation"]}],"auto":true},{"id":"37cf13","label":"St. Denis Medical","start":"21:00","minutes":30,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["St. Denis Medical"]}],"auto":true},{"id":"4c7218","label":"John Mulaney Presents: Everybody’s in L.A.","start":"21:30","minutes":90,"days":[6],"order":"inorder","sources":[{"type":"tvshow","value":["John Mulaney Presents: Everybody’s in L.A."]}],"auto":true},{"id":"f5afb3","label":"MacGruber","start":"21:30","minutes":30,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["MacGruber"]}],"auto":true},{"id":"382164","label":"Saturday Night Live","start":"21:30","minutes":90,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Saturday Night Live"]}],"auto":true},{"id":"a28159","label":"The Night Manager","start":"21:30","minutes":90,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["The Night Manager"]}],"auto":true},{"id":"472c02","label":"Acapulco","start":"22:00","minutes":60,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["Acapulco"]}],"auto":true},{"id":"7c78ea","label":"Black Doves","start":"22:00","minutes":60,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Black Doves"]}],"auto":true},{"id":"627856","label":"Life, Larry and the Pursuit of Unhappiness","start":"22:00","minutes":60,"days":[5],"order":"inorder","sources":[{"type":"tvshow","value":["Life, Larry and the Pursuit of Unhappiness"]}],"auto":true},{"id":"d23a5f","label":"Slow Horses","start":"22:00","minutes":60,"days":[1],"order":"inorder","sources":[{"type":"tvshow","value":["Slow Horses"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"part":[0,3],"broadcast":1,"not_genres":["Animation","Children","Kids"],"generic_name":"Network 1","station":"keystone","callsign":"KEY","brand_blocks":[],"own":[{"type":"network","value":["NBC","The WB"],"station_extra":true}],"exclude":["Abbott Elementary","At Home with Amy Sedaris","Bob's Burgers","Eternally Yours","Monsters at Work","Nathan For You","Rick and Morty","South Park","Tuca & Bertie"],"offair_style":"standby"},
+        {"id":"0fcefdb9","number":4,"name":"Beacon","type":"network","sources":[{"type":"tvgenre","value":"Comedy"},{"type":"tvgenre","value":"Drama"},{"type":"tvgenre","value":"Crime"},{"type":"tvgenre","value":"Mystery"},{"type":"tvgenre","value":"Action & Adventure"},{"type":"tvgenre","value":"Action"},{"type":"tvgenre","value":"Science Fiction"},{"type":"tvgenre","value":"Sci-Fi & Fantasy"},{"type":"tvgenre","value":"Family"}],"dayparts":[{"label":"Saturday Morning Cartoons","start":"07:00","end":"12:00","days":[5],"sources":[{"type":"tvgenre","value":"Animation"},{"type":"tvgenre","value":"Children"},{"type":"tvgenre","value":"Kids"}],"part":[1,3],"fallback":[{"type":"tvgenre","value":"Family"}]},{"label":"Sunday Movie","start":"13:00","end":"17:00","days":[6],"sources":[{"type":"movies"}],"part":[1,3]},{"label":"Morning News","start":"06:00","end":"09:00","days":"weekdays","sources":[{"type":"tvgenre","value":"News"},{"type":"tvgenre","value":"Talk"}],"part":[1,3]},{"label":"Daytime Game Shows","start":"09:00","end":"12:00","days":"weekdays","sources":[{"type":"tvgenre","value":"Game Show"}],"part":[1,3],"fallback":[{"type":"tvgenre","value":"Reality"}]},{"label":"Afternoon Soaps","start":"12:00","end":"15:00","days":"weekdays","sources":[{"type":"tvgenre","value":"Drama"}],"part":[1,3]},{"label":"After School","start":"15:00","end":"17:00","days":"weekdays","sources":[{"type":"tvgenre","value":"Animation"},{"type":"tvgenre","value":"Children"},{"type":"tvgenre","value":"Kids"},{"type":"tvgenre","value":"Family"}],"part":[1,3]},{"label":"Early Evening","start":"17:00","end":"20:00","days":"all","sources":[{"type":"tvgenre","value":"Comedy"},{"type":"tvgenre","value":"Family"}],"part":[1,3],"not_genres":["Animation","Children","Kids"]},{"label":"Prime Time","start":"20:00","end":"23:00","days":"all","sources":[{"type":"tvgenre","value":"Comedy"},{"type":"tvgenre","value":"Drama"},{"type":"tvgenre","value":"Crime"},{"type":"tvgenre","value":"Mystery"},{"type":"tvgenre","value":"Action & Adventure"},{"type":"tvgenre","value":"Action"},{"type":"tvgenre","value":"Science Fiction"},{"type":"tvgenre","value":"Sci-Fi & Fantasy"},{"type":"tvgenre","value":"Family"}],"part":[1,3],"prime":true,"not_genres":["Animation","Children","Kids"],"own":[{"type":"network","value":["CBS"],"station_extra":true}]},{"label":"Late Night","start":"23:00","end":"00:00","days":"all","sources":[{"type":"tvgenre","value":"Talk"}],"part":[1,3],"fallback":[{"type":"tvgenre","value":"Comedy"}],"not_genres":["Animation","Children","Kids"]}],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"778c05","label":"Andor","start":"20:00","minutes":60,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Andor"]}],"auto":true},{"id":"daecff","label":"Eternally Yours","start":"20:00","minutes":30,"days":[0,5],"order":"inorder","sources":[{"type":"tvshow","value":["Eternally Yours"]}],"auto":true},{"id":"c4d441","label":"House of the Dragon","start":"20:00","minutes":90,"days":[1,6],"order":"inorder","sources":[{"type":"tvshow","value":["House of the Dragon"]}],"auto":true},{"id":"d18a71","label":"North of North","start":"20:00","minutes":30,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["North of North"]}],"auto":true},{"id":"15f96b","label":"The Other Two","start":"20:00","minutes":30,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["The Other Two"]}],"auto":true},{"id":"590c8f","label":"Interview with the Vampire","start":"20:30","minutes":60,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["Interview with the Vampire"]}],"auto":true},{"id":"035289","label":"Louie","start":"20:30","minutes":30,"days":[0,5],"order":"inorder","sources":[{"type":"tvshow","value":["Louie"]}],"auto":true},{"id":"580a99","label":"Malcolm in the Middle: Life's Still Unfair","start":"20:30","minutes":30,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["Malcolm in the Middle: Life's Still Unfair"]}],"auto":true},{"id":"e20075","label":"Barry","start":"21:00","minutes":60,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["Barry"]}],"auto":true},{"id":"ce69af","label":"Killing It","start":"21:00","minutes":60,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Killing It"]}],"auto":true},{"id":"084f1a","label":"Legion","start":"21:00","minutes":60,"days":[0,5],"order":"inorder","sources":[{"type":"tvshow","value":["Legion"]}],"auto":true},{"id":"7aafdb","label":"Bridgerton","start":"21:30","minutes":90,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["Bridgerton"]}],"auto":true},{"id":"376bce","label":"The Crown","start":"21:30","minutes":90,"days":[1,6],"order":"inorder","sources":[{"type":"tvshow","value":["The Crown"]}],"auto":true},{"id":"b972b7","label":"A Man on the Inside","start":"22:00","minutes":60,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["A Man on the Inside"]}],"auto":true},{"id":"f95751","label":"Perry Mason","start":"22:00","minutes":60,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["Perry Mason"]}],"auto":true},{"id":"3c1d6f","label":"VisionQuest","start":"22:00","minutes":60,"days":[0,5],"order":"inorder","sources":[{"type":"tvshow","value":["VisionQuest"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"part":[1,3],"broadcast":2,"not_genres":["Animation","Children","Kids"],"generic_name":"Network 2","station":"beacon","callsign":"BCN","brand_blocks":[],"own":[{"type":"network","value":["CBS"],"station_extra":true}],"exclude":["Abbott Elementary","Animaniacs","At Home with Amy Sedaris","Bob's Burgers","Monsters at Work","Nathan For You","Parks and Recreation","Rick and Morty","Saturday Night Live","South Park","St. Denis Medical","That's My Jam","Tuca & Bertie"],"offair_style":"standby"},
+        {"id":"e5ffda04","number":5,"name":"Horizon","type":"network","sources":[{"type":"tvgenre","value":"Comedy"},{"type":"tvgenre","value":"Drama"},{"type":"tvgenre","value":"Crime"},{"type":"tvgenre","value":"Mystery"},{"type":"tvgenre","value":"Action & Adventure"},{"type":"tvgenre","value":"Action"},{"type":"tvgenre","value":"Science Fiction"},{"type":"tvgenre","value":"Sci-Fi & Fantasy"},{"type":"tvgenre","value":"Family"}],"dayparts":[{"label":"Saturday Morning Cartoons","start":"07:00","end":"12:00","days":[5],"sources":[{"type":"tvgenre","value":"Animation"},{"type":"tvgenre","value":"Children"},{"type":"tvgenre","value":"Kids"}],"part":[2,3],"fallback":[{"type":"tvgenre","value":"Family"}]},{"label":"Sunday Movie","start":"13:00","end":"17:00","days":[6],"sources":[{"type":"movies"}],"part":[2,3]},{"label":"Morning News","start":"06:00","end":"09:00","days":"weekdays","sources":[{"type":"tvgenre","value":"News"},{"type":"tvgenre","value":"Talk"}],"part":[2,3]},{"label":"Daytime Game Shows","start":"09:00","end":"12:00","days":"weekdays","sources":[{"type":"tvgenre","value":"Game Show"}],"part":[2,3],"fallback":[{"type":"tvgenre","value":"Reality"}]},{"label":"Afternoon Soaps","start":"12:00","end":"15:00","days":"weekdays","sources":[{"type":"tvgenre","value":"Drama"}],"part":[2,3]},{"label":"After School","start":"15:00","end":"17:00","days":"weekdays","sources":[{"type":"tvgenre","value":"Animation"},{"type":"tvgenre","value":"Children"},{"type":"tvgenre","value":"Kids"},{"type":"tvgenre","value":"Family"}],"part":[2,3]},{"label":"Early Evening","start":"17:00","end":"20:00","days":"all","sources":[{"type":"tvgenre","value":"Comedy"},{"type":"tvgenre","value":"Family"}],"part":[2,3],"not_genres":["Animation","Children","Kids"]},{"label":"Prime Time","start":"20:00","end":"23:00","days":"all","sources":[{"type":"tvgenre","value":"Comedy"},{"type":"tvgenre","value":"Drama"},{"type":"tvgenre","value":"Crime"},{"type":"tvgenre","value":"Mystery"},{"type":"tvgenre","value":"Action & Adventure"},{"type":"tvgenre","value":"Action"},{"type":"tvgenre","value":"Science Fiction"},{"type":"tvgenre","value":"Sci-Fi & Fantasy"},{"type":"tvgenre","value":"Family"}],"part":[2,3],"prime":true,"not_genres":["Animation","Children","Kids"],"own":[{"type":"network","value":["ABC","FOX"],"station_extra":true}]},{"label":"Late Night","start":"23:00","end":"00:00","days":"all","sources":[{"type":"tvgenre","value":"Talk"}],"part":[2,3],"fallback":[{"type":"tvgenre","value":"Comedy"}],"not_genres":["Animation","Children","Kids"]}],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"49a554","label":"Abbott Elementary","start":"20:00","minutes":30,"days":[5],"order":"inorder","sources":[{"type":"tvshow","value":["Abbott Elementary"]}],"auto":true},{"id":"069eff","label":"Bob's Burgers","start":"20:00","minutes":30,"days":[0,4],"order":"inorder","sources":[{"type":"tvshow","value":["Bob's Burgers"]}],"auto":true},{"id":"8dedad","label":"Cobra Kai","start":"20:00","minutes":60,"days":[6],"order":"inorder","sources":[{"type":"tvshow","value":["Cobra Kai"]}],"auto":true},{"id":"33fa1c","label":"It's Always Sunny in Philadelphia","start":"20:00","minutes":30,"days":[1],"order":"inorder","sources":[{"type":"tvshow","value":["It's Always Sunny in Philadelphia"]}],"auto":true},{"id":"52b72a","label":"Patria","start":"20:00","minutes":60,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["Patria"]}],"auto":true},{"id":"362735","label":"Pixar in Real Life","start":"20:00","minutes":30,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Pixar in Real Life"]}],"auto":true},{"id":"9e2aaa","label":"Abbott Elementary","start":"20:30","minutes":30,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Abbott Elementary"]}],"auto":true},{"id":"17181c","label":"It's Always Sunny in Philadelphia","start":"20:30","minutes":30,"days":[5],"order":"inorder","sources":[{"type":"tvshow","value":["It's Always Sunny in Philadelphia"]}],"auto":true},{"id":"01709d","label":"Son of the Beach","start":"20:30","minutes":30,"days":[1],"order":"inorder","sources":[{"type":"tvshow","value":["Son of the Beach"]}],"auto":true},{"id":"eb2360","label":"The Muppets Mayhem","start":"20:30","minutes":30,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["The Muppets Mayhem"]}],"auto":true},{"id":"463c75","label":"The Politician","start":"20:30","minutes":60,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["The Politician"]}],"auto":true},{"id":"f4cbb7","label":"Match Game","start":"21:00","minutes":60,"days":[0,5],"order":"inorder","sources":[{"type":"tvshow","value":["Match Game"]}],"auto":true},{"id":"e350ce","label":"One Day at a Time","start":"21:00","minutes":60,"days":[6],"order":"inorder","sources":[{"type":"tvshow","value":["One Day at a Time"]}],"auto":true},{"id":"bb1f75","label":"Star Wars: Skeleton Crew","start":"21:00","minutes":60,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["Star Wars: Skeleton Crew"]}],"auto":true},{"id":"8d65c6","label":"Ted Lasso","start":"21:00","minutes":60,"days":[1],"order":"inorder","sources":[{"type":"tvshow","value":["Ted Lasso"]}],"auto":true},{"id":"5702e1","label":"What We Do in the Shadows","start":"21:00","minutes":30,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["What We Do in the Shadows"]}],"auto":true},{"id":"553d7b","label":"Girls5eva","start":"21:30","minutes":30,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Girls5eva"]}],"auto":true},{"id":"e25c9e","label":"The Underground Railroad","start":"21:30","minutes":90,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["The Underground Railroad"]}],"auto":true},{"id":"4f5278","label":"Criminal Record","start":"22:00","minutes":60,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["Criminal Record"]}],"auto":true},{"id":"765f7f","label":"Earth to Ned","start":"22:00","minutes":30,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Earth to Ned"]}],"auto":true},{"id":"430ef8","label":"Lanterns","start":"22:00","minutes":60,"days":[1],"order":"inorder","sources":[{"type":"tvshow","value":["Lanterns"]}],"auto":true},{"id":"a9a2ae","label":"Lupin","start":"22:00","minutes":60,"days":[6],"order":"inorder","sources":[{"type":"tvshow","value":["Lupin"]}],"auto":true},{"id":"a8bf7e","label":"The Grand Tour (2016)","start":"22:00","minutes":60,"days":[0,5],"order":"inorder","sources":[{"type":"tvshow","value":["The Grand Tour (2016)"]}],"auto":true},{"id":"0a62f7","label":"Shrill","start":"22:30","minutes":30,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Shrill"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"part":[2,3],"broadcast":3,"not_genres":["Animation","Children","Kids"],"generic_name":"Network 3","station":"horizon","callsign":"HZN","brand_blocks":[],"own":[{"type":"network","value":["ABC","FOX"],"station_extra":true}],"exclude":["Animaniacs","At Home with Amy Sedaris","Eternally Yours","Monsters at Work","Nathan For You","Parks and Recreation","Rick and Morty","Saturday Night Live","South Park","St. Denis Medical","That's My Jam","Tuca & Bertie"],"offair_style":"standby"},
+        {"id":"fb969a9b","number":6,"name":"Curtain Call","type":"network","sources":[{"type":"tvgenre","value":"Drama"},{"type":"tvshow","value":["Hart to Heart","My Next Guest Needs No Introduction With David Letterman"],"orphans":true}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"425c4a","label":"Tales from the Loop","start":"20:00","minutes":60,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Tales from the Loop"]}],"auto":true},{"id":"4f3a81","label":"Extraordinary Attorney Woo","start":"21:00","minutes":90,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Extraordinary Attorney Woo"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"generic_name":"Drama Net","station":"curtain_call","callsign":"ACT","brand_blocks":[],"offair_style":"standby"},
+        {"id":"df6a4cb2","number":7,"name":"Comedy Corner","type":"network","sources":[{"type":"tvgenre","value":"Comedy"},{"type":"network","value":["Comedy Central"],"station_extra":true}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"16a1a7","label":"Nathan For You","start":"20:00","minutes":30,"days":[0,3,6],"order":"inorder","sources":[{"type":"tvshow","value":["Nathan For You"]}],"auto":true},{"id":"091b11","label":"Only Murders in the Building","start":"20:00","minutes":60,"days":[5],"order":"inorder","sources":[{"type":"tvshow","value":["Only Murders in the Building"]}],"auto":true},{"id":"85d922","label":"Schmigadoon!","start":"20:00","minutes":60,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["Schmigadoon!"]}],"auto":true},{"id":"37a415","label":"South Park","start":"20:00","minutes":30,"days":[1,4],"order":"inorder","sources":[{"type":"tvshow","value":["South Park"]}],"auto":true},{"id":"c572fc","label":"Archer","start":"20:30","minutes":30,"days":[0,3,6],"order":"inorder","sources":[{"type":"tvshow","value":["Archer"]}],"auto":true},{"id":"f8f298","label":"Life & Beth","start":"20:30","minutes":60,"days":[4],"order":"inorder","sources":[{"type":"tvshow","value":["Life & Beth"]}],"auto":true},{"id":"940c69","label":"Only Murders in the Building","start":"20:30","minutes":60,"days":[1],"order":"inorder","sources":[{"type":"tvshow","value":["Only Murders in the Building"]}],"auto":true},{"id":"45ba32","label":"Bad Monkey","start":"21:00","minutes":60,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Bad Monkey"]}],"auto":true},{"id":"938641","label":"I Love That for You","start":"21:00","minutes":60,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["I Love That for You"]}],"auto":true},{"id":"3ef0e9","label":"Represent","start":"21:00","minutes":60,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Represent"]}],"auto":true},{"id":"bb1730","label":"Schmigadoon!","start":"21:00","minutes":60,"days":[5],"order":"inorder","sources":[{"type":"tvshow","value":["Schmigadoon!"]}],"auto":true},{"id":"9920c2","label":"The Shrink Next Door","start":"21:00","minutes":60,"days":[6],"order":"inorder","sources":[{"type":"tvshow","value":["The Shrink Next Door"]}],"auto":true},{"id":"fa5407","label":"Everybody's Live with John Mulaney","start":"21:30","minutes":90,"days":[1,4],"order":"inorder","sources":[{"type":"tvshow","value":["Everybody's Live with John Mulaney"]}],"auto":true},{"id":"93bb4f","label":"Bad Monkey","start":"22:00","minutes":60,"days":[6],"order":"inorder","sources":[{"type":"tvshow","value":["Bad Monkey"]}],"auto":true},{"id":"ae64a9","label":"I Love That for You","start":"22:00","minutes":60,"days":[5],"order":"inorder","sources":[{"type":"tvshow","value":["I Love That for You"]}],"auto":true},{"id":"c3ae4f","label":"Life & Beth","start":"22:00","minutes":60,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Life & Beth"]}],"auto":true},{"id":"09fa66","label":"Represent","start":"22:00","minutes":60,"days":[3],"order":"inorder","sources":[{"type":"tvshow","value":["Represent"]}],"auto":true},{"id":"b5f5b7","label":"The Shrink Next Door","start":"22:00","minutes":60,"days":[2],"order":"inorder","sources":[{"type":"tvshow","value":["The Shrink Next Door"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"generic_name":"Comedy Channel","station":"comedy_corner","callsign":"LOL","brand_blocks":[],"offair_style":"standby"},
+        {"id":"b2700265","number":8,"name":"Orbit TV","type":"network","sources":[{"type":"tvgenre","value":"Sci-Fi & Fantasy"},{"type":"tvgenre","value":"Science Fiction"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"e1fa54","label":"Love, Death & Robots","start":"20:00","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Love, Death & Robots"]}],"auto":true},{"id":"dcc676","label":"Counterpart","start":"20:30","minutes":60,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Counterpart"]}],"auto":true},{"id":"d15aec","label":"Star City","start":"21:30","minutes":90,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Star City"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"generic_name":"Sci-Fi Channel","station":"orbit_tv","callsign":"ORB","brand_blocks":[],"offair_style":"standby"},
+        {"id":"108c73c0","number":9,"name":"Siren TV","type":"network","sources":[{"type":"tvgenre","value":"Crime"},{"type":"network","value":["truTV"],"station_extra":true}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"7ac805","label":"At Home with Amy Sedaris","start":"20:00","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["At Home with Amy Sedaris"]}],"auto":true},{"id":"6bd55a","label":"At Home with Amy Sedaris","start":"20:30","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["At Home with Amy Sedaris"]}],"auto":true},{"id":"5eca60","label":"When They See Us","start":"21:00","minutes":90,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["When They See Us"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"generic_name":"Crime & Justice","station":"siren_tv","callsign":"SRN","brand_blocks":[],"offair_style":"standby"},
+        {"id":"aa272fe3","number":10,"name":"Animation Station","type":"network","sources":[{"type":"tvgenre","value":"Animation"},{"type":"network","value":["Adult Swim"],"station_extra":true}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"a6e88e","label":"Rick and Morty","start":"20:00","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Rick and Morty"]}],"auto":true},{"id":"157791","label":"Tuca & Bertie","start":"20:30","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Tuca & Bertie"]}],"auto":true},{"id":"a78e8d","label":"Human Resources","start":"21:00","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Human Resources"]}],"auto":true},{"id":"a677ef","label":"Rick and Morty","start":"21:30","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Rick and Morty"]}],"auto":true},{"id":"81f97f","label":"Tuca & Bertie","start":"22:00","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Tuca & Bertie"]}],"auto":true},{"id":"a15dfa","label":"Human Resources","start":"22:30","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Human Resources"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"generic_name":"Cartoon Corner","station":"animation_station","callsign":"ANI","brand_blocks":[],"offair_style":"standby"},
+        {"id":"6b9c3d66","number":11,"name":"Adventure TV","type":"network","sources":[{"type":"tvgenre","value":"Adventure"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"aa5fba","label":"Dug Days","start":"20:00","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Dug Days"]}],"auto":true},{"id":"fce45d","label":"Dug Days","start":"20:30","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Dug Days"]}],"auto":true},{"id":"e194d1","label":"Narcos: Mexico","start":"21:00","minutes":60,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Narcos: Mexico"]}],"auto":true},{"id":"b7e4d5","label":"Your Friendly Neighborhood Spider-Man","start":"22:00","minutes":60,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Your Friendly Neighborhood Spider-Man"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"callsign":"AT","offair_style":"standby"},
+        {"id":"d58c707b","number":12,"name":"Whodunit","type":"network","sources":[{"type":"tvgenre","value":"Mystery"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"075004","label":"Only Murders in the Building","start":"20:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Only Murders in the Building"]}],"auto":true},{"id":"fb234d","label":"Tales from the Loop","start":"20:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["Tales from the Loop"]}],"auto":true},{"id":"e9a7f8","label":"Only Murders in the Building","start":"21:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["Only Murders in the Building"]}],"auto":true},{"id":"72c505","label":"Tales from the Loop","start":"21:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Tales from the Loop"]}],"auto":true},{"id":"7cbf52","label":"Only Murders in the Building","start":"22:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Only Murders in the Building"]}],"auto":true},{"id":"0d17af","label":"Tales from the Loop","start":"22:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["Tales from the Loop"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"generic_name":"Mystery Channel","station":"whodunit","callsign":"WHO","brand_blocks":[],"offair_style":"standby"},
+        {"id":"78300638","number":13,"name":"Thriller TV","type":"network","sources":[{"type":"tvgenre","value":"Thriller"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"2a6060","label":"Below","start":"20:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Below"]}],"auto":true},{"id":"5c4d59","label":"Nocturne","start":"20:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["Nocturne"]}],"auto":true},{"id":"41e4f3","label":"Below","start":"21:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["Below"]}],"auto":true},{"id":"3ee75f","label":"Nocturne","start":"21:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Nocturne"]}],"auto":true},{"id":"494472","label":"Below","start":"22:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Below"]}],"auto":true},{"id":"a5fd98","label":"Nocturne","start":"22:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["Nocturne"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"callsign":"TT","offair_style":"standby"},
+        {"id":"059ac414","number":14,"name":"Mini-Series TV","type":"network","sources":[{"type":"tvgenre","value":"Mini-Series"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"edb38b","label":"Below","start":"20:00","minutes":60,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Below"]}],"auto":true},{"id":"e65378","label":"Full Circle","start":"20:00","minutes":60,"days":[1,2,3,4,5,6],"order":"inorder","sources":[{"type":"tvshow","value":["Full Circle"]}],"auto":true},{"id":"3e621b","label":"Full Circle","start":"21:00","minutes":60,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Full Circle"]}],"auto":true},{"id":"1c944f","label":"When They See Us","start":"21:00","minutes":90,"days":[1,2,3,4,5,6],"order":"inorder","sources":[{"type":"tvshow","value":["When They See Us"]}],"auto":true},{"id":"d1135c","label":"Below","start":"22:00","minutes":60,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Below"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"callsign":"MST","offair_style":"standby"},
+        {"id":"6fa6dfa1","number":15,"name":"Action TV","type":"network","sources":[{"type":"tvgenre","value":"Action"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"349d80","label":"Narcos: Mexico","start":"20:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["Narcos: Mexico"]}],"auto":true},{"id":"2ed23f","label":"Your Friendly Neighborhood Spider-Man","start":"20:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Your Friendly Neighborhood Spider-Man"]}],"auto":true},{"id":"fe723e","label":"Narcos: Mexico","start":"21:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Narcos: Mexico"]}],"auto":true},{"id":"babf02","label":"Your Friendly Neighborhood Spider-Man","start":"21:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["Your Friendly Neighborhood Spider-Man"]}],"auto":true},{"id":"a2d1ae","label":"Narcos: Mexico","start":"22:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["Narcos: Mexico"]}],"auto":true},{"id":"2c837f","label":"Your Friendly Neighborhood Spider-Man","start":"22:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Your Friendly Neighborhood Spider-Man"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"callsign":"AT","offair_style":"standby"},
+        {"id":"d189ef07","number":16,"name":"High Octane TV","type":"network","sources":[{"type":"tvgenre","value":"Action & Adventure"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"48e732","label":"Doctor Who","start":"20:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Doctor Who"]}],"auto":true},{"id":"46a989","label":"X-Men '97","start":"20:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["X-Men '97"]}],"auto":true},{"id":"fc5720","label":"Doctor Who","start":"21:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["Doctor Who"]}],"auto":true},{"id":"0cfb68","label":"X-Men '97","start":"21:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["X-Men '97"]}],"auto":true},{"id":"9fc1ef","label":"Doctor Who","start":"22:00","minutes":60,"days":[1,3,5],"order":"inorder","sources":[{"type":"tvshow","value":["Doctor Who"]}],"auto":true},{"id":"a45772","label":"X-Men '97","start":"22:00","minutes":60,"days":[0,2,4,6],"order":"inorder","sources":[{"type":"tvshow","value":["X-Men '97"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"generic_name":"Action Channel","station":"high_octane_tv","callsign":"HOT","brand_blocks":[],"offair_style":"standby"},
+        {"id":"007df4fe","number":17,"name":"PES","type":"network","sources":[{"type":"tvgenre","value":"Documentary"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"15ec37","label":"Inside Pixar","start":"20:00","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Inside Pixar"]}],"auto":true},{"id":"b4425b","label":"Inside Pixar","start":"20:30","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Inside Pixar"]}],"auto":true},{"id":"3bc4da","label":"Leavenworth","start":"21:00","minutes":60,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Leavenworth"]}],"auto":true},{"id":"cb5afe","label":"Leavenworth","start":"22:00","minutes":60,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Leavenworth"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"generic_name":"Documentary 42","station":"pes","callsign":"PES","brand_blocks":[],"offair_style":"standby"},
+        {"id":"ff6d921a","number":18,"name":"Chameleon","type":"network","sources":[{"type":"tvgenre","value":"Family"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"72f461","label":"Zootopia+","start":"20:00","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Zootopia+"]}],"auto":true},{"id":"0779c8","label":"Fraggle Rock: Back to the Rock","start":"20:30","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Fraggle Rock: Back to the Rock"]}],"auto":true},{"id":"47fa3b","label":"Monsters at Work","start":"21:00","minutes":30,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Monsters at Work"]}],"auto":true},{"id":"226680","label":"Green Eggs and Ham","start":"21:30","minutes":60,"days":"all","order":"inorder","sources":[{"type":"tvshow","value":["Green Eggs and Ham"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"generic_name":"Family Channel","station":"chameleon","callsign":"CAM","brand_blocks":[{"name":"CAM Jr.","call":"CAMJ","start":"06:00","end":"12:00","logo":"cam_jr.png"},{"name":"Cam O Nite","call":"CAMN","start":"20:00","end":"06:00","logo":"cam_o_nite.png"}],"offair_style":"standby"},
+        {"id":"df49bade","number":19,"name":"Unscripted","type":"network","sources":[{"type":"tvgenre","value":"Reality"},{"type":"network","value":["E!","TLC"],"station_extra":true}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"f3333e","label":"Flea Market Flip","start":"20:00","minutes":30,"days":[1,2,3,4,5,6],"order":"inorder","sources":[{"type":"tvshow","value":["Flea Market Flip"]}],"auto":true},{"id":"3cf647","label":"Nailed It!","start":"20:00","minutes":60,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Nailed It!"]}],"auto":true},{"id":"f7501b","label":"Nailed It!","start":"20:30","minutes":60,"days":[1,2,3,4,5,6],"order":"inorder","sources":[{"type":"tvshow","value":["Nailed It!"]}],"auto":true},{"id":"09f7d9","label":"Farmhouse Fixer","start":"21:00","minutes":60,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Farmhouse Fixer"]}],"auto":true},{"id":"ef89b6","label":"Farmhouse Fixer","start":"21:30","minutes":60,"days":[1,2,3,4,5,6],"order":"inorder","sources":[{"type":"tvshow","value":["Farmhouse Fixer"]}],"auto":true},{"id":"1d55c3","label":"That's My Jam","start":"22:00","minutes":60,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["That's My Jam"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"strip","slot":30,"generic_name":"Reality TV","station":"unscripted","callsign":"REC","brand_blocks":[],"offair_style":"standby"},
+        {"id":"0d011603","number":20,"name":"Popcorn TV","type":"movies","sources":[{"type":"movies"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"91dfe0","label":"Movie at 8","start":"20:00","minutes":180,"days":"all","order":"random","sources":[{"type":"movies"}],"auto":true}],"commercials":true,"midroll":false,"bumps":true,"lineup":"shuffle","slot":30,"generic_name":"Movie Channel","station":"popcorn_tv","callsign":"POP","brand_blocks":[],"offair_style":"standby"},
+        {"id":"1b87f338","number":21,"name":"Comedy Movies","type":"movies","sources":[{"type":"movies","genre":"Comedy"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"d666f4","label":"Movie at 8","start":"20:00","minutes":180,"days":"all","order":"random","sources":[{"type":"movies","genre":"Comedy"}],"auto":true}],"commercials":true,"midroll":false,"bumps":true,"lineup":"shuffle","slot":30,"callsign":"CM","offair_style":"standby"},
+        {"id":"acb9e83c","number":22,"name":"Drama Movies","type":"movies","sources":[{"type":"movies","genre":"Drama"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"414e28","label":"Movie at 8","start":"20:00","minutes":180,"days":"all","order":"random","sources":[{"type":"movies","genre":"Drama"}],"auto":true}],"commercials":true,"midroll":false,"bumps":true,"lineup":"shuffle","slot":30,"callsign":"DM","offair_style":"standby"},
+        {"id":"d6c78167","number":23,"name":"Adventure Movies","type":"movies","sources":[{"type":"movies","genre":"Adventure"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"d40296","label":"Movie at 8","start":"20:00","minutes":180,"days":"all","order":"random","sources":[{"type":"movies","genre":"Adventure"}],"auto":true}],"commercials":true,"midroll":false,"bumps":true,"lineup":"shuffle","slot":30,"callsign":"AM","offair_style":"standby"},
+        {"id":"f6dad242","number":24,"name":"Family Movies","type":"movies","sources":[{"type":"movies","genre":"Family"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"4be832","label":"Movie at 8","start":"20:00","minutes":180,"days":"all","order":"random","sources":[{"type":"movies","genre":"Family"}],"auto":true}],"commercials":true,"midroll":false,"bumps":true,"lineup":"shuffle","slot":30,"callsign":"FM","offair_style":"standby"},
+        {"id":"4621286f","number":25,"name":"Retrocast Weather","type":"weather","sources":[],"dayparts":[],"offair":[],"slots":[],"commercials":false,"midroll":false,"bumps":false,"lineup":"shuffle","slot":30,"generic_name":"Weather Channel","station":"retrocast_weather","callsign":"RCW","brand_blocks":[]},
+        {"id":"b6629fb3","number":26,"name":"Fantasy Movies","type":"movies","sources":[{"type":"movies","genre":"Fantasy"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"501fee","label":"Movie at 8","start":"20:00","minutes":180,"days":"all","order":"random","sources":[{"type":"movies","genre":"Fantasy"}],"auto":true}],"commercials":true,"midroll":false,"bumps":true,"lineup":"shuffle","slot":30,"callsign":"FM","offair_style":"standby"},
+        {"id":"c5dd6eec","number":27,"name":"Action Movies","type":"movies","sources":[{"type":"movies","genre":"Action"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"376ab9","label":"Movie at 8","start":"20:00","minutes":180,"days":"all","order":"random","sources":[{"type":"movies","genre":"Action"}],"auto":true}],"commercials":true,"midroll":false,"bumps":true,"lineup":"shuffle","slot":30,"callsign":"AM","offair_style":"standby"},
+        {"id":"af66c167","number":28,"name":"Disney Showcase","type":"network","sources":[{"type":"studio","value":"Disney","what":"both"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"12acc8","label":"Baymax!","start":"20:00","minutes":30,"days":[3,6],"order":"inorder","sources":[{"type":"tvshow","value":["Baymax!"]}],"auto":true},{"id":"97a96e","label":"Inside Pixar","start":"20:00","minutes":30,"days":[1,4],"order":"inorder","sources":[{"type":"tvshow","value":["Inside Pixar"]}],"auto":true},{"id":"0ed96a","label":"Win or Lose","start":"20:00","minutes":30,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Win or Lose"]}],"auto":true},{"id":"8b0df6","label":"Zootopia+","start":"20:00","minutes":30,"days":[2,5],"order":"inorder","sources":[{"type":"tvshow","value":["Zootopia+"]}],"auto":true},{"id":"557ac1","label":"Disney Insider","start":"20:30","minutes":30,"days":[3,6],"order":"inorder","sources":[{"type":"tvshow","value":["Disney Insider"]}],"auto":true},{"id":"5d2450","label":"Inside Pixar","start":"20:30","minutes":30,"days":[2,5],"order":"inorder","sources":[{"type":"tvshow","value":["Inside Pixar"]}],"auto":true},{"id":"2094dc","label":"Monsters at Work","start":"20:30","minutes":30,"days":[1,4],"order":"inorder","sources":[{"type":"tvshow","value":["Monsters at Work"]}],"auto":true},{"id":"d39d32","label":"Zootopia+","start":"20:30","minutes":30,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["Zootopia+"]}],"auto":true},{"id":"35ea4a","label":"Monsters at Work","start":"21:00","minutes":30,"days":[2,5],"order":"inorder","sources":[{"type":"tvshow","value":["Monsters at Work"]}],"auto":true},{"id":"bbd0b9","label":"Win or Lose","start":"21:00","minutes":30,"days":[3,6],"order":"inorder","sources":[{"type":"tvshow","value":["Win or Lose"]}],"auto":true},{"id":"60fc5c","label":"X-Men '97","start":"21:00","minutes":60,"days":[0],"order":"inorder","sources":[{"type":"tvshow","value":["X-Men '97"]}],"auto":true},{"id":"6679f6","label":"Zenimation","start":"21:00","minutes":30,"days":[1,4],"order":"inorder","sources":[{"type":"tvshow","value":["Zenimation"]}],"auto":true},{"id":"f24a67","label":"Baymax!","start":"21:30","minutes":30,"days":[1,4],"order":"inorder","sources":[{"type":"tvshow","value":["Baymax!"]}],"auto":true},{"id":"c507d1","label":"Zenimation","start":"21:30","minutes":30,"days":[2,5],"order":"inorder","sources":[{"type":"tvshow","value":["Zenimation"]}],"auto":true},{"id":"1240ef","label":"Zootopia+","start":"21:30","minutes":30,"days":[3,6],"order":"inorder","sources":[{"type":"tvshow","value":["Zootopia+"]}],"auto":true},{"id":"e6f632","label":"Behind the Attraction","start":"22:00","minutes":60,"days":[0,2,5],"order":"inorder","sources":[{"type":"tvshow","value":["Behind the Attraction"]}],"auto":true},{"id":"128fe9","label":"Disney Insider","start":"22:00","minutes":30,"days":[1,4],"order":"inorder","sources":[{"type":"tvshow","value":["Disney Insider"]}],"auto":true},{"id":"57966a","label":"X-Men '97","start":"22:00","minutes":60,"days":[3,6],"order":"inorder","sources":[{"type":"tvshow","value":["X-Men '97"]}],"auto":true},{"id":"f131d9","label":"Win or Lose","start":"22:30","minutes":30,"days":[1,4],"order":"inorder","sources":[{"type":"tvshow","value":["Win or Lose"]}],"auto":true}],"commercials":true,"midroll":true,"bumps":true,"lineup":"shuffle","slot":30,"callsign":"DS","offair_style":"standby"},
+        {"id":"71ef22eb","number":29,"name":"HBO Showcase","type":"network","sources":[{"type":"studio","value":"HBO","what":"both"}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[],"commercials":true,"midroll":true,"bumps":true,"lineup":"shuffle","slot":30,"callsign":"HS","offair_style":"standby"},
+        {"id":"25de9e09","number":30,"name":"Picture Show","type":"movies","sources":[{"type":"movies","years":[1900,1989]}],"dayparts":[],"offair":[{"start":"00:00","end":"05:00","days":"all"}],"slots":[{"id":"a68e80","label":"Movie at 8","start":"20:00","minutes":180,"days":"all","order":"random","sources":[{"type":"movies","years":[1900,1989]}],"auto":true}],"commercials":true,"midroll":false,"bumps":true,"lineup":"shuffle","slot":30,"generic_name":"Classic Movies","station":"picture_show","callsign":"PIX","brand_blocks":[],"offair_style":"standby"}
+      ]
+    };
+
+    // =========================================================================
+    // 2. STATE MANAGEMENT & CONSTANTS
+    // =========================================================================
+    const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const TYPE_BADGE_STYLES = {
+      network: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+      movies: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      guide: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+      weather: 'bg-violet-500/15 text-violet-300 border-violet-500/30'
+    };
+
+    let state = {
+      config: JSON.parse(JSON.stringify(SAMPLE_DATA)),
+      selectedChannelId: SAMPLE_DATA.channels[1].id, // Default to Ch 3 Keystone so user immediately sees rich dayparts & slots
+      activeTab: 'general',
+      typeFilter: 'all',
+      editingSlotIndex: null, // null = new slot, number = index in channel.slots
+      draftSlot: null
+    };
+
+    // =========================================================================
+    // 3. UTILITY HELPERS
+    // =========================================================================
+    function generateHexId(len = 8) {
+      const chars = '0123456789abcdef';
+      let out = '';
+      for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * 16)];
+      return out;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        info: 'bg-crt-elevated border-sky-500/50 text-sky-200',
+        success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+        warn: 'bg-amber-950/90 border-amber-500/50 text-amber-200',
+        error: 'bg-rose-950/90 border-rose-500/50 text-rose-200'
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs font-medium flex items-center gap-2 transition-all transform translate-y-0 opacity-100 ${styles[type] || styles.info}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function getActiveChannel() {
+      return state.config.channels.find(c => c.id === state.selectedChannelId) || state.config.channels[0] || null;
+    }
+
+    function sortChannelsByNumber() {
+      state.config.channels.sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+    }
+
+    function formatDaysSummary(days) {
+      if (days === 'all') return 'All Days (Mon–Sun)';
+      if (days === 'weekdays') return 'Weekdays (Mon–Fri)';
+      if (days === 'weekends') return 'Weekends (Sat–Sun)';
+      if (Array.isArray(days)) {
+        if (days.length === 7) return 'All Days';
+        if (days.length === 0) return 'No Days';
+        return days.slice().sort((a, b) => a - b).map(d => DAY_NAMES[d] ?? d).join(', ');
+      }
+      return String(days || 'all');
+    }
+
+    function timeToMinutes(hhmm) {
+      if (!hhmm || typeof hhmm !== 'string') return 0;
+      const [h, m] = hhmm.split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    }
+
+    function minutesToTime(mins) {
+      const wrapped = ((mins % 1440) + 1440) % 1440;
+      const h = Math.floor(wrapped / 60);
+      const m = wrapped % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    // =========================================================================
+    // 4. VALIDATION ENGINE
+    // =========================================================================
+    function runValidation() {
+      const issues = [];
+      const seenNumbers = new Map();
+
+      state.config.channels.forEach(ch => {
+        if (seenNumbers.has(ch.number)) {
+          issues.push({
+            level: 'error',
+            title: `Duplicate Channel Number #${ch.number}`,
+            detail: `"${ch.name}" conflicts with "${seenNumbers.get(ch.number)}".`
+          });
+        } else {
+          seenNumbers.set(ch.number, ch.name);
+        }
+
+        if (!ch.name || !ch.name.trim()) {
+          issues.push({ level: 'error', title: `Channel #${ch.number} missing name`, detail: `ID ${ch.id} has an empty channel name.` });
+        }
+
+        // Check overlapping fixed slots on the same day
+        const slots = ch.slots || [];
+        for (let i = 0; i < slots.length; i++) {
+          for (let j = i + 1; j < slots.length; j++) {
+            const a = slots[i];
+            const b = slots[j];
+            const aDays = a.days === 'all' ? [0,1,2,3,4,5,6] : (Array.isArray(a.days) ? a.days : []);
+            const bDays = b.days === 'all' ? [0,1,2,3,4,5,6] : (Array.isArray(b.days) ? b.days : []);
+            const sharedDays = aDays.filter(d => bDays.includes(d));
+            if (sharedDays.length > 0) {
+              const aStart = timeToMinutes(a.start);
+              const aEnd = aStart + (Number(a.minutes) || 30);
+              const bStart = timeToMinutes(b.start);
+              const bEnd = bStart + (Number(b.minutes) || 30);
+              if (aStart < bEnd && bStart < aEnd) {
+                issues.push({
+                  level: 'warn',
+                  title: `Slot Overlap on Ch ${ch.number} (${ch.name})`,
+                  detail: `"${a.label}" (${a.start}, ${a.minutes}m) overlaps "${b.label}" (${b.start}, ${b.minutes}m) on ${sharedDays.map(d => DAY_NAMES[d]).join(', ')}.`
+                });
+              }
+            }
+          }
+        }
+      });
+
+      const dot = document.getElementById('validation-dot');
+      const label = document.getElementById('validation-label');
+      if (issues.length === 0) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        label.textContent = 'Lineup Valid';
+      } else {
+        const hasErr = issues.some(i => i.level === 'error');
+        dot.className = `w-2 h-2 rounded-full ${hasErr ? 'bg-rose-500 animate-pulse' : 'bg-amber-400'}`;
+        label.textContent = `${issues.length} Warning${issues.length > 1 ? 's' : ''}`;
+      }
+      return issues;
+    }
+
+    function openValidationModal() {
+      const issues = runValidation();
+      const body = document.getElementById('validation-report-body');
+      if (issues.length === 0) {
+        body.innerHTML = `
+          <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+            <div class="font-semibold mb-1">All ${state.config.channels.length} channels passed validation!</div>
+            <p class="text-emerald-200/80">No duplicate channel numbers, missing titles, or overlapping prime-time slots detected.</p>
+          </div>`;
+      } else {
+        body.innerHTML = issues.map(i => `
+          <div class="p-3 rounded-xl border ${i.level === 'error' ? 'bg-rose-500/10 border-rose-500/30 text-rose-200' : 'bg-amber-500/10 border-amber-500/30 text-amber-200'}">
+            <div class="font-semibold">${escapeHtml(i.title)}</div>
+            <div class="text-slate-300 mt-0.5">${escapeHtml(i.detail)}</div>
+          </div>`).join('');
+      }
+      document.getElementById('validation-modal').classList.remove('hidden');
+    }
+
+    function closeValidationModal() {
+      document.getElementById('validation-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 5. SIDEBAR & CHANNEL CRUD
+    // =========================================================================
+    function setTypeFilter(type) {
+      state.typeFilter = type;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        const active = btn.dataset.filter === type;
+        btn.className = active
+          ? 'filter-pill px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-500/20 text-sky-300 border border-sky-500/40'
+          : 'filter-pill px-2 py-0.5 rounded-md text-[11px] font-medium bg-crt-bg text-slate-400 border border-crt-border hover:text-slate-200';
+      });
+      renderSidebar();
+    }
+
+    function selectChannel(id) {
+      state.selectedChannelId = id;
+      renderAll();
+    }
+
+    function addNewChannel() {
+      const maxNum = state.config.channels.reduce((max, c) => Math.max(max, Number(c.number) || 0), 1);
+      const nextNum = maxNum + 1;
+      const newCh = {
+        id: generateHexId(8),
+        number: nextNum,
+        name: `New Channel ${nextNum}`,
+        type: 'network',
+        sources: [{ type: 'tvgenre', value: 'Comedy' }],
+        dayparts: [],
+        offair: [{ start: '00:00', end: '05:00', days: 'all' }],
+        slots: [],
+        commercials: true,
+        midroll: true,
+        bumps: true,
+        lineup: 'strip',
+        slot: 30,
+        callsign: `CH${nextNum}`,
+        offair_style: 'standby'
+      };
+      state.config.channels.push(newCh);
+      sortChannelsByNumber();
+      state.selectedChannelId = newCh.id;
+      state.activeTab = 'general';
+      renderAll();
+      showToast(`Added Channel ${nextNum}`, 'success');
+    }
+
+    function duplicateChannel(id, event) {
+      if (event) event.stopPropagation();
+      const orig = state.config.channels.find(c => c.id === id);
+      if (!orig) return;
+      const maxNum = state.config.channels.reduce((max, c) => Math.max(max, Number(c.number) || 0), 1);
+      const copy = JSON.parse(JSON.stringify(orig));
+      copy.id = generateHexId(8);
+      copy.number = maxNum + 1;
+      copy.name = `${orig.name} (Copy)`;
+      if (Array.isArray(copy.slots)) {
+        copy.slots.forEach(s => { s.id = generateHexId(6); });
+      }
+      state.config.channels.push(copy);
+      sortChannelsByNumber();
+      state.selectedChannelId = copy.id;
+      renderAll();
+      showToast(`Duplicated "${orig.name}" to Ch ${copy.number}`, 'success');
+    }
+
+    function deleteChannel(id, event) {
+      if (event) event.stopPropagation();
+      if (state.config.channels.length <= 1) {
+        showToast('Cannot delete the last remaining channel.', 'warn');
+        return;
+      }
+      const idx = state.config.channels.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      const removed = state.config.channels[idx];
+      state.config.channels.splice(idx, 1);
+      if (state.selectedChannelId === id) {
+        state.selectedChannelId = state.config.channels[Math.max(0, idx - 1)].id;
+      }
+      renderAll();
+      showToast(`Removed Ch ${removed.number} (${removed.name})`, 'info');
+    }
+
+    function nudgeChannelNumber(id, delta, event) {
+      if (event) event.stopPropagation();
+      const ch = state.config.channels.find(c => c.id === id);
+      if (!ch) return;
+      const nextVal = Math.max(1, (Number(ch.number) || 1) + delta);
+      ch.number = nextVal;
+      sortChannelsByNumber();
+      renderAll();
+    }
+
+    function renderSidebar() {
+      sortChannelsByNumber();
+      const query = (document.getElementById('sidebar-search').value || '').toLowerCase().trim();
+      const filtered = state.config.channels.filter(ch => {
+        if (state.typeFilter !== 'all' && ch.type !== state.typeFilter) return false;
+        if (!query) return true;
+        return (
+          String(ch.number).includes(query) ||
+          (ch.name || '').toLowerCase().includes(query) ||
+          (ch.callsign || '').toLowerCase().includes(query) ||
+          (ch.generic_name || '').toLowerCase().includes(query)
+        );
+      });
+
+      document.getElementById('channel-count').textContent = state.config.channels.length;
+      const listEl = document.getElementById('channel-list');
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">No channels match your filter.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(ch => {
+        const isSelected = ch.id === state.selectedChannelId;
+        const badgeStyle = TYPE_BADGE_STYLES[ch.type] || 'bg-slate-700/40 text-slate-300 border-slate-600';
+        const slotCount = (ch.slots || []).length;
+        const dpCount = (ch.dayparts || []).length;
+
+        return `
+          <div onclick="selectChannel('${ch.id}')"
+            class="group px-3.5 py-2.5 cursor-pointer transition flex items-center justify-between gap-2 ${isSelected ? 'bg-sky-500/15 border-l-4 border-l-sky-400' : 'hover:bg-crt-card/80 border-l-4 border-l-transparent'}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-lg bg-crt-bg border ${isSelected ? 'border-sky-400/60 text-sky-300 badge-glow' : 'border-crt-border text-slate-300'} flex flex-col items-center justify-center shrink-0">
+                <span class="font-mono font-bold text-xs leading-none">${escapeHtml(ch.number)}</span>
+                <span class="font-mono text-[9px] text-slate-500 uppercase mt-0.5">${escapeHtml(ch.callsign || '---')}</span>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-semibold truncate ${isSelected ? 'text-white' : 'text-slate-200'}">${escapeHtml(ch.name)}</span>
+                </div>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <span class="text-[10px] font-mono uppercase px-1.5 py-0.2 rounded border ${badgeStyle}">${escapeHtml(ch.type)}</span>
+                  ${slotCount > 0 ? `<span class="text-[10px] text-slate-400 font-mono">${slotCount} slot${slotCount > 1 ? 's' : ''}</span>` : ''}
+                  ${dpCount > 0 ? `<span class="text-[10px] text-amber-400/80 font-mono">· ${dpCount} dp</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="flex items-center gap-1 opacity-100 sm:opacity-0 group-hover:opacity-100 transition shrink-0">
+              <button onclick="nudgeChannelNumber('${ch.id}', -1, event)" title="Decrease Channel #" class="p-1 rounded hover:bg-crt-elevated text-slate-400 hover:text-white text-[11px] font-mono">▲</button>
+              <button onclick="nudgeChannelNumber('${ch.id}', 1, event)" title="Increase Channel #" class="p-1 rounded hover:bg-crt-elevated text-slate-400 hover:text-white text-[11px] font-mono">▼</button>
+              <button onclick="duplicateChannel('${ch.id}', event)" title="Duplicate Channel" class="p-1 rounded hover:bg-crt-elevated text-slate-400 hover:text-sky-300">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              </button>
+              <button onclick="deleteChannel('${ch.id}', event)" title="Delete Channel" class="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. EDITOR HEADER & TABS ROUTER
+    // =========================================================================
+    function setActiveTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isCurrent = btn.id === `tab-btn-${tab}`;
+        btn.className = isCurrent
+          ? 'tab-btn px-3.5 py-3 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 whitespace-nowrap transition'
+          : 'tab-btn px-3.5 py-3 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition';
+      });
+      renderTabContent();
+    }
+
+    function renderEditorHeader() {
+      const ch = getActiveChannel();
+      const headerEl = document.getElementById('editor-header');
+      if (!ch) {
+        headerEl.innerHTML = `<div class="text-sm text-slate-400">No channel selected.</div>`;
+        return;
+      }
+
+      const badgeStyle = TYPE_BADGE_STYLES[ch.type] || 'bg-slate-700/40 text-slate-300 border-slate-600';
+      headerEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-crt-bg border border-sky-500/40 flex flex-col items-center justify-center shadow-inner relative overflow-hidden">
+              <div class="crt-scanline absolute inset-0 pointer-events-none"></div>
+              <span class="font-mono text-lg font-bold text-sky-400 leading-none">CH ${escapeHtml(ch.number)}</span>
+              <span class="font-mono text-[10px] text-amber-400 font-semibold mt-1">${escapeHtml(ch.callsign || 'N/A')}</span>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-lg sm:text-xl font-bold text-white tracking-tight">${escapeHtml(ch.name)}</h2>
+                <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded-md border ${badgeStyle}">${escapeHtml(ch.type)}</span>
+                <span class="text-[11px] font-mono text-slate-500 bg-crt-bg px-2 py-0.5 rounded border border-crt-border">ID: ${escapeHtml(ch.id)}</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>Lineup: <strong class="text-slate-200 font-mono">${escapeHtml(ch.lineup || 'strip')}</strong></span>
+                <span>Base Slot: <strong class="text-slate-200 font-mono">${escapeHtml(ch.slot || 30)}m</strong></span>
+                <span>Sources: <strong class="text-slate-200 font-mono">${(ch.sources || []).length}</strong></span>
+                <span>Fixed Slots: <strong class="text-sky-300 font-mono">${(ch.slots || []).length}</strong></span>
+                <span>Dayparts: <strong class="text-amber-300 font-mono">${(ch.dayparts || []).length}</strong></span>
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="duplicateChannel('${ch.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-crt-elevated hover:bg-slate-700 text-slate-200 border border-crt-border transition">
+              Duplicate Channel
+            </button>
+          </div>
+        </div>`;
+    }
+
+    function renderTabContent() {
+      const ch = getActiveChannel();
+      const container = document.getElementById('tab-content');
+      if (!ch) {
+        container.innerHTML = '';
+        return;
+      }
+
+      if (state.activeTab === 'general') renderGeneralTab(ch, container);
+      else if (state.activeTab === 'sources') renderSourcesTab(ch, container);
+      else if (state.activeTab === 'slots') renderSlotsTab(ch, container);
+      else if (state.activeTab === 'dayparts') renderDaypartsTab(ch, container);
+      else if (state.activeTab === 'json') renderJsonTab(ch, container);
+    }
+
+    // =========================================================================
+    // 7. TAB 1: GENERAL & PROPERTIES
+    // =========================================================================
+    function updateChannelField(field, value) {
+      const ch = getActiveChannel();
+      if (!ch) return;
+      if (value === '' || value === null || value === undefined) {
+        // Remove optional string/number fields cleanly if cleared
+        if (['station', 'generic_name', 'offair_style', 'broadcast'].includes(field)) {
+          delete ch[field];
+        } else {
+          ch[field] = value;
+        }
+      } else {
+        ch[field] = value;
+      }
+      if (field === 'number') sortChannelsByNumber();
+      renderSidebar();
+      renderEditorHeader();
+      runValidation();
+    }
+
+    function updatePartField(index, val) {
+      const ch = getActiveChannel();
+      if (!ch) return;
+      if (val === '') {
+        delete ch.part;
+        renderTabContent();
+        return;
+      }
+      if (!Array.isArray(ch.part)) ch.part = [0, 3];
+      ch.part[index] = Number(val) || 0;
+    }
+
+    function addTagItem(field, inputId) {
+      const ch = getActiveChannel();
+      const input = document.getElementById(inputId);
+      const val = (input.value || '').trim();
+      if (!ch || !val) return;
+      if (!Array.isArray(ch[field])) ch[field] = [];
+      if (!ch[field].includes(val)) ch[field].push(val);
+      input.value = '';
+      renderTabContent();
+    }
+
+    function removeTagItem(field, idx) {
+      const ch = getActiveChannel();
+      if (!ch || !Array.isArray(ch[field])) return;
+      ch[field].splice(idx, 1);
+      if (ch[field].length === 0 && (field === 'exclude' || field === 'not_genres')) {
+        delete ch[field];
+      }
+      renderTabContent();
+    }
+
+    function addOffairBlock() {
+      const ch = getActiveChannel();
+      if (!ch) return;
+      if (!Array.isArray(ch.offair)) ch.offair = [];
+      ch.offair.push({ start: '00:00', end: '05:00', days: 'all' });
+      renderTabContent();
+    }
+
+    function updateOffairField(idx, key, val) {
+      const ch = getActiveChannel();
+      if (!ch || !ch.offair || !ch.offair[idx]) return;
+      ch.offair[idx][key] = val;
+    }
+
+    function removeOffairBlock(idx) {
+      const ch = getActiveChannel();
+      if (!ch || !ch.offair) return;
+      ch.offair.splice(idx, 1);
+      renderTabContent();
+    }
+
+    function renderGeneralTab(ch, container) {
+      const part0 = Array.isArray(ch.part) ? ch.part[0] : '';
+      const part1 = Array.isArray(ch.part) ? ch.part[1] : '';
+
+      container.innerHTML = `
+        <!-- Core Identity Grid -->
+        <section class="bg-crt-card/70 border border-crt-border rounded-xl p-4 space-y-4">
+          <h3 class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold">Core Station Identity</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Channel Number</label>
+              <input type="number" min="1" max="9999" value="${escapeHtml(ch.number)}"
+                onchange="updateChannelField('number', Number(this.value))"
+                class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-slate-300 mb-1">Channel Name</label>
+              <input type="text" value="${escapeHtml(ch.name)}"
+                oninput="updateChannelField('name', this.value)"
+                class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-3 py-2 text-xs text-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Callsign</label>
+              <input type="text" maxlength="8" value="${escapeHtml(ch.callsign || '')}"
+                oninput="updateChannelField('callsign', this.value.toUpperCase())"
+                class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-3 py-2 text-xs font-mono uppercase text-amber-300 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Channel Type</label>
+              <select onchange="updateChannelField('type', this.value)"
+                class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                <option value="network" ${ch.type === 'network' ? 'selected' : ''}>network (TV Shows & Blocks)</option>
+                <option value="movies" ${ch.type === 'movies' ? 'selected' : ''}>movies (Feature Films)</option>
+                <option value="guide" ${ch.type === 'guide' ? 'selected' : ''}>guide (EPG Channel)</option>
+                <option value="weather" ${ch.type === 'weather' ? 'selected' : ''}>weather (Retrocast Weather)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Lineup Scheduling Mode</label>
+              <select onchange="updateChannelField('lineup', this.value)"
+                class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                <option value="strip" ${ch.lineup === 'strip' ? 'selected' : ''}>strip (Sequential / Daily Strip)</option>
+                <option value="shuffle" ${ch.lineup === 'shuffle' ? 'selected' : ''}>shuffle (Randomized Pool)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Default Slot Grid (Minutes)</label>
+              <input type="number" step="5" min="5" max="240" value="${escapeHtml(ch.slot || 30)}"
+                onchange="updateChannelField('slot', Number(this.value))"
+                class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Off-Air Style</label>
+              <select onchange="updateChannelField('offair_style', this.value)"
+                class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                <option value="" ${!ch.offair_style ? 'selected' : ''}>(Default / None)</option>
+                <option value="standby" ${ch.offair_style === 'standby' ? 'selected' : ''}>standby</option>
+                <option value="bars" ${ch.offair_style === 'bars' ? 'selected' : ''}>bars (Color Bars)</option>
+                <option value="signoff" ${ch.offair_style === 'signoff' ? 'selected' : ''}>signoff</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Station Slug (Optional)</label>
+              <input type="text" placeholder="e.g. keystone" value="${escapeHtml(ch.station || '')}"
+                oninput="updateChannelField('station', this.value)"
+                class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Generic Name (Optional)</label>
+              <input type="text" placeholder="e.g. Network 1" value="${escapeHtml(ch.generic_name || '')}"
+                oninput="updateChannelField('generic_name', this.value)"
+                class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Broadcast Index (Optional)</label>
+              <input type="number" placeholder="e.g. 1" value="${ch.broadcast !== undefined ? escapeHtml(ch.broadcast) : ''}"
+                onchange="updateChannelField('broadcast', this.value === '' ? '' : Number(this.value))"
+                class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Library Partition [Part, Total]</label>
+              <div class="flex items-center gap-2">
+                <input type="number" placeholder="0" value="${escapeHtml(part0)}"
+                  onchange="updatePartField(0, this.value)"
+                  class="w-1/2 bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-2.5 py-2 text-xs font-mono text-slate-200 focus:outline-none" />
+                <span class="text-slate-500">/</span>
+                <input type="number" placeholder="3" value="${escapeHtml(part1)}"
+                  onchange="updatePartField(1, this.value)"
+                  class="w-1/2 bg-crt-bg border border-crt-border focus:border-sky-500 rounded-lg px-2.5 py-2 text-xs font-mono text-slate-200 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Broadcast Breaks & Bumpers Toggles -->
+        <section class="bg-crt-card/70 border border-crt-border rounded-xl p-4 space-y-3">
+          <h3 class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold">Broadcast Presentation & Interstitials</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            ${['commercials', 'midroll', 'bumps'].map(flag => {
+              const titles = {
+                commercials: ['Commercial Breaks', 'Insert retro commercials between shows'],
+                midroll: ['Midroll Breaks', 'Insert ad breaks mid-episode'],
+                bumps: ['Station IDs & Bumps', 'Play channel bumpers & promos']
+              };
+              const checked = Boolean(ch[flag]);
+              return `
+                <label class="flex items-start gap-3 p-3 rounded-xl bg-crt-bg border ${checked ? 'border-sky-500/40' : 'border-crt-border'} cursor-pointer hover:border-slate-600 transition">
+                  <input type="checkbox" ${checked ? 'checked' : ''} onchange="updateChannelField('${flag}', this.checked)"
+                    class="mt-0.5 rounded border-slate-600 text-sky-500 focus:ring-sky-500 bg-crt-panel" />
+                  <div>
+                    <div class="text-xs font-semibold text-white">${titles[flag][0]}</div>
+                    <div class="text-[11px] text-slate-400">${titles[flag][1]}</div>
+                  </div>
+                </label>`;
+            }).join('')}
+          </div>
+        </section>
+
+        <!-- Exclusions & Genre Filters -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Excluded Shows -->
+          <section class="bg-crt-card/70 border border-crt-border rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-mono uppercase tracking-wider text-rose-400 font-semibold">Excluded Shows (exclude)</h3>
+              <span class="text-[11px] text-slate-400">${(ch.exclude || []).length} excluded</span>
+            </div>
+            <div class="flex gap-2">
+              <input id="input-exclude-show" type="text" placeholder="Add show title to exclude..."
+                onkeydown="if(event.key==='Enter'){event.preventDefault();addTagItem('exclude','input-exclude-show')}"
+                class="flex-1 bg-crt-bg border border-crt-border rounded-lg px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none" />
+              <button onclick="addTagItem('exclude','input-exclude-show')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30">Add</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+              ${(ch.exclude || []).length === 0
+                ? '<span class="text-xs text-slate-500 italic">No excluded shows configured.</span>'
+                : (ch.exclude || []).map((show, idx) => `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-rose-500/10 text-rose-200 border border-rose-500/30">
+                    <span>${escapeHtml(show)}</span>
+                    <button onclick="removeTagItem('exclude', ${idx})" class="text-rose-400 hover:text-white font-bold">×</button>
+                  </span>`).join('')}
+            </div>
+          </section>
+
+          <!-- Excluded Genres (not_genres) -->
+          <section class="bg-crt-card/70 border border-crt-border rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-mono uppercase tracking-wider text-amber-400 font-semibold">Excluded Genres (not_genres)</h3>
+              <span class="text-[11px] text-slate-400">${(ch.not_genres || []).length} blocked</span>
+            </div>
+            <div class="flex gap-2">
+              <input id="input-not-genre" type="text" placeholder="e.g. Animation, Children, Kids..."
+                onkeydown="if(event.key==='Enter'){event.preventDefault();addTagItem('not_genres','input-not-genre')}"
+                class="flex-1 bg-crt-bg border border-crt-border rounded-lg px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none" />
+              <button onclick="addTagItem('not_genres','input-not-genre')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30">Add</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+              ${(ch.not_genres || []).length === 0
+                ? '<span class="text-xs text-slate-500 italic">No channel-wide genre blocks.</span>'
+                : (ch.not_genres || []).map((g, idx) => `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-amber-500/10 text-amber-200 border border-amber-500/30">
+                    <span>${escapeHtml(g)}</span>
+                    <button onclick="removeTagItem('not_genres', ${idx})" class="text-amber-400 hover:text-white font-bold">×</button>
+                  </span>`).join('')}
+            </div>
+          </section>
+        </div>
+
+        <!-- Off-Air Schedule Windows -->
+        <section class="bg-crt-card/70 border border-crt-border rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold">Off-Air Sign-Off Windows (offair)</h3>
+              <p class="text-[11px] text-slate-400">Hours when the station signs off the air (e.g., 00:00 to 05:00).</p>
+            </div>
+            <button onclick="addOffairBlock()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-crt-elevated hover:bg-slate-700 text-sky-300 border border-crt-border">+ Add Window</button>
+          </div>
+          ${(ch.offair || []).length === 0
+            ? '<div class="text-xs text-slate-500 italic">24/7 Broadcast — No off-air windows set.</div>'
+            : `<div class="space-y-2">
+                ${(ch.offair || []).map((oa, idx) => `
+                  <div class="flex flex-wrap items-center gap-3 bg-crt-bg border border-crt-border rounded-xl p-2.5">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs text-slate-400">Start:</span>
+                      <input type="time" value="${escapeHtml(oa.start || '00:00')}" onchange="updateOffairField(${idx}, 'start', this.value)"
+                        class="bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1 text-xs font-mono text-white" />
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs text-slate-400">End:</span>
+                      <input type="time" value="${escapeHtml(oa.end || '05:00')}" onchange="updateOffairField(${idx}, 'end', this.value)"
+                        class="bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1 text-xs font-mono text-white" />
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs text-slate-400">Days:</span>
+                      <select onchange="updateOffairField(${idx}, 'days', this.value)" class="bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1 text-xs text-white">
+                        <option value="all" ${oa.days === 'all' ? 'selected' : ''}>all</option>
+                        <option value="weekdays" ${oa.days === 'weekdays' ? 'selected' : ''}>weekdays</option>
+                        <option value="weekends" ${oa.days === 'weekends' ? 'selected' : ''}>weekends</option>
+                      </select>
+                    </div>
+                    <button onclick="removeOffairBlock(${idx})" class="ml-auto px-2.5 py-1 rounded-lg text-xs text-rose-400 hover:bg-rose-500/15">Remove</button>
+                  </div>`).join('')}
+              </div>`}
+        </section>
+      `;
+    }
+
+    // =========================================================================
+    // 8. TAB 2: SOURCES, OWN RULES & BRAND BLOCKS
+    // =========================================================================
+    function renderSourceCardList(arr, arrName) {
+      if (!arr || arr.length === 0) {
+        return `<div class="text-xs text-slate-500 italic py-2">No rules defined in ${arrName}.</div>`;
+      }
+      return arr.map((src, idx) => {
+        const isArrayVal = Array.isArray(src.value);
+        const valDisplay = isArrayVal ? src.value.join(', ') : (src.value || '');
+        return `
+          <div class="bg-crt-bg border border-crt-border rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="w-full sm:w-40 shrink-0">
+              <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Source Type</label>
+              <select onchange="changeSourceType('${arrName}', ${idx}, this.value)"
+                class="w-full bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-sky-300">
+                <option value="tvgenre" ${src.type === 'tvgenre' ? 'selected' : ''}>tvgenre</option>
+                <option value="tvshow" ${src.type === 'tvshow' ? 'selected' : ''}>tvshow</option>
+                <option value="network" ${src.type === 'network' ? 'selected' : ''}>network</option>
+                <option value="studio" ${src.type === 'studio' ? 'selected' : ''}>studio</option>
+                <option value="movies" ${src.type === 'movies' ? 'selected' : ''}>movies</option>
+              </select>
+            </div>
+
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${src.type === 'movies' ? `
+                <div>
+                  <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Movie Genre (Optional)</label>
+                  <input type="text" placeholder="e.g. Comedy (blank = all movies)" value="${escapeHtml(src.genre || '')}"
+                    onchange="updateSourceProp('${arrName}', ${idx}, 'genre', this.value)"
+                    class="w-full bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1.5 text-xs text-white" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Years Range [Start, End]</label>
+                  <div class="flex items-center gap-1.5">
+                    <input type="number" placeholder="1900" value="${Array.isArray(src.years) ? escapeHtml(src.years[0]) : ''}"
+                      onchange="updateSourceYears('${arrName}', ${idx}, 0, this.value)"
+                      class="w-1/2 bg-crt-panel border border-crt-border rounded-lg px-2 py-1.5 text-xs font-mono text-white" />
+                    <span class="text-slate-500">–</span>
+                    <input type="number" placeholder="1989" value="${Array.isArray(src.years) ? escapeHtml(src.years[1]) : ''}"
+                      onchange="updateSourceYears('${arrName}', ${idx}, 1, this.value)"
+                      class="w-1/2 bg-crt-panel border border-crt-border rounded-lg px-2 py-1.5 text-xs font-mono text-white" />
+                  </div>
+                </div>
+              ` : `
+                <div class="sm:col-span-2">
+                  <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                    ${src.type === 'tvshow' || src.type === 'network' ? 'Values (comma-separated list)' : 'Value'}
+                  </label>
+                  <input type="text" value="${escapeHtml(valDisplay)}"
+                    onchange="updateSourceValue('${arrName}', ${idx}, this.value)"
+                    class="w-full bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1.5 text-xs text-white" />
+                </div>
+              `}
+
+              ${src.type === 'studio' ? `
+                <div>
+                  <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Content Scope (what)</label>
+                  <select onchange="updateSourceProp('${arrName}', ${idx}, 'what', this.value)"
+                    class="w-full bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1.5 text-xs text-white">
+                    <option value="both" ${src.what === 'both' ? 'selected' : ''}>both (TV & Movies)</option>
+                    <option value="tv" ${src.what === 'tv' ? 'selected' : ''}>tv</option>
+                    <option value="movies" ${src.what === 'movies' ? 'selected' : ''}>movies</option>
+                  </select>
+                </div>
+              ` : ''}
+
+              ${src.type === 'network' ? `
+                <label class="flex items-center gap-2 pt-2 cursor-pointer">
+                  <input type="checkbox" ${src.station_extra ? 'checked' : ''}
+                    onchange="updateSourceProp('${arrName}', ${idx}, 'station_extra', this.checked)"
+                    class="rounded border-slate-600 text-sky-500 bg-crt-panel" />
+                  <span class="text-xs text-slate-300">station_extra (Include extra network matches)</span>
+                </label>
+              ` : ''}
+
+              ${src.type === 'tvshow' ? `
+                <label class="flex items-center gap-2 pt-2 cursor-pointer">
+                  <input type="checkbox" ${src.orphans ? 'checked' : ''}
+                    onchange="updateSourceProp('${arrName}', ${idx}, 'orphans', this.checked)"
+                    class="rounded border-slate-600 text-sky-500 bg-crt-panel" />
+                  <span class="text-xs text-slate-300">orphans (Fill unscheduled gaps)</span>
+                </label>
+              ` : ''}
+            </div>
+
+            <button onclick="removeSourceItem('${arrName}', ${idx})" class="self-end sm:self-center px-2.5 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-500/15 shrink-0">
+              Delete
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    function addSourceItem(arrName) {
+      const ch = getActiveChannel();
+      if (!ch) return;
+      if (!Array.isArray(ch[arrName])) ch[arrName] = [];
+      ch[arrName].push({ type: 'tvgenre', value: 'Comedy' });
+      renderTabContent();
+      renderEditorHeader();
+    }
+
+    function removeSourceItem(arrName, idx) {
+      const ch = getActiveChannel();
+      if (!ch || !Array.isArray(ch[arrName])) return;
+      ch[arrName].splice(idx, 1);
+      renderTabContent();
+      renderEditorHeader();
+    }
+
+    function changeSourceType(arrName, idx, newType) {
+      const ch = getActiveChannel();
+      if (!ch || !ch[arrName] || !ch[arrName][idx]) return;
+      if (newType === 'movies') ch[arrName][idx] = { type: 'movies' };
+      else if (newType === 'tvshow') ch[arrName][idx] = { type: 'tvshow', value: ['Show Name'] };
+      else if (newType === 'network') ch[arrName][idx] = { type: 'network', value: ['NBC'], station_extra: true };
+      else if (newType === 'studio') ch[arrName][idx] = { type: 'studio', value: 'Disney', what: 'both' };
+      else ch[arrName][idx] = { type: 'tvgenre', value: 'Drama' };
+      renderTabContent();
+    }
+
+    function updateSourceValue(arrName, idx, rawVal) {
+      const ch = getActiveChannel();
+      const item = ch?.[arrName]?.[idx];
+      if (!item) return;
+      if (item.type === 'tvshow' || item.type === 'network') {
+        item.value = rawVal.split(',').map(s => s.trim()).filter(Boolean);
+      } else {
+        item.value = rawVal.trim();
+      }
+    }
+
+    function updateSourceProp(arrName, idx, prop, val) {
+      const ch = getActiveChannel();
+      const item = ch?.[arrName]?.[idx];
+      if (!item) return;
+      if (val === '' || val === false) delete item[prop];
+      else item[prop] = val;
+    }
+
+    function updateSourceYears(arrName, idx, pos, val) {
+      const ch = getActiveChannel();
+      const item = ch?.[arrName]?.[idx];
+      if (!item) return;
+      if (val === '') {
+        delete item.years;
+        renderTabContent();
+        return;
+      }
+      if (!Array.isArray(item.years)) item.years = [1900, 1999];
+      item.years[pos] = Number(val);
+    }
+
+    function addBrandBlock() {
+      const ch = getActiveChannel();
+      if (!ch) return;
+      if (!Array.isArray(ch.brand_blocks)) ch.brand_blocks = [];
+      ch.brand_blocks.push({ name: 'Late Block', call: 'LATE', start: '20:00', end: '06:00', logo: 'block_logo.png' });
+      renderTabContent();
+    }
+
+    function updateBrandBlock(idx, prop, val) {
+      const ch = getActiveChannel();
+      if (!ch?.brand_blocks?.[idx]) return;
+      ch.brand_blocks[idx][prop] = val;
+    }
+
+    function removeBrandBlock(idx) {
+      const ch = getActiveChannel();
+      if (!ch?.brand_blocks) return;
+      ch.brand_blocks.splice(idx, 1);
+      renderTabContent();
+    }
+
+    function renderSourcesTab(ch, container) {
+      container.innerHTML = `
+        <!-- Primary Content Sources -->
+        <section class="bg-crt-card/70 border border-crt-border rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold">Primary Channel Sources (sources)</h3>
+              <p class="text-[11px] text-slate-400">Defines the Kodi library pool used to auto-populate unscheduled hours.</p>
+            </div>
+            <button onclick="addSourceItem('sources')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40">+ Add Source</button>
+          </div>
+          <div class="space-y-2.5">
+            ${renderSourceCardList(ch.sources || [], 'sources')}
+          </div>
+        </section>
+
+        <!-- Owned / Preferred Network Affinity (own) -->
+        <section class="bg-crt-card/70 border border-crt-border rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-mono uppercase tracking-wider text-emerald-400 font-semibold">Network Ownership / Affinity Rules (own)</h3>
+              <p class="text-[11px] text-slate-400">Prioritize shows originally aired on specific TV networks (e.g., NBC, CBS, ABC).</p>
+            </div>
+            <button onclick="addSourceItem('own')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40">+ Add Own Rule</button>
+          </div>
+          <div class="space-y-2.5">
+            ${renderSourceCardList(ch.own || [], 'own')}
+          </div>
+        </section>
+
+        <!-- Sub-Brand Blocks (brand_blocks) -->
+        <section class="bg-crt-card/70 border border-crt-border rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-mono uppercase tracking-wider text-amber-400 font-semibold">Sub-Brand Programming Blocks (brand_blocks)</h3>
+              <p class="text-[11px] text-slate-400">Override channel callsign & bug logo during specific dayparts (e.g., Nick at Nite / CAM Jr.).</p>
+            </div>
+            <button onclick="addBrandBlock()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">+ Add Brand Block</button>
+          </div>
+          ${(ch.brand_blocks || []).length === 0
+            ? '<div class="text-xs text-slate-500 italic">No sub-brand blocks defined on this channel.</div>'
+            : `<div class="space-y-2.5">
+                ${(ch.brand_blocks || []).map((bb, idx) => `
+                  <div class="bg-crt-bg border border-crt-border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-6 gap-2.5 items-end">
+                    <div class="sm:col-span-2">
+                      <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Block Name</label>
+                      <input type="text" value="${escapeHtml(bb.name || '')}" onchange="updateBrandBlock(${idx}, 'name', this.value)"
+                        class="w-full bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1.5 text-xs text-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Callsign</label>
+                      <input type="text" value="${escapeHtml(bb.call || '')}" onchange="updateBrandBlock(${idx}, 'call', this.value)"
+                        class="w-full bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-amber-300" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Start / End</label>
+                      <div class="flex items-center gap-1">
+                        <input type="time" value="${escapeHtml(bb.start || '06:00')}" onchange="updateBrandBlock(${idx}, 'start', this.value)"
+                          class="w-1/2 bg-crt-panel border border-crt-border rounded-lg px-1.5 py-1.5 text-[11px] font-mono text-white" />
+                        <input type="time" value="${escapeHtml(bb.end || '12:00')}" onchange="updateBrandBlock(${idx}, 'end', this.value)"
+                          class="w-1/2 bg-crt-panel border border-crt-border rounded-lg px-1.5 py-1.5 text-[11px] font-mono text-white" />
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Logo File</label>
+                      <input type="text" value="${escapeHtml(bb.logo || '')}" onchange="updateBrandBlock(${idx}, 'logo', this.value)"
+                        class="w-full bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-300" />
+                    </div>
+                    <div class="flex justify-end">
+                      <button onclick="removeBrandBlock(${idx})" class="px-2.5 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-500/15">Remove</button>
+                    </div>
+                  </div>`).join('')}
+              </div>`}
+        </section>
+      `;
+    }
+
+    // =========================================================================
+    // 9. TAB 3: PRIME / FIXED SLOTS (VISUAL WEEKLY MATRIX + LIST EDITOR)
+    // =========================================================================
+    function renderSlotsTab(ch, container) {
+      const slots = ch.slots || [];
+
+      // Determine unique start times for the visual weekly matrix
+      const startTimesSet = new Set(['20:00', '20:30', '21:00', '21:30', '22:00', '22:30']);
+      slots.forEach(s => { if (s.start) startTimesSet.add(s.start); });
+      const sortedTimes = Array.from(startTimesSet).sort((a, b) => timeToMinutes(a) - timeToMinutes(b));
+
+      container.innerHTML = `
+        <!-- Header & Add Slot CTA -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Fixed / Prime-Time Show Slots</h3>
+            <p class="text-xs text-slate-400">Pin specific TV shows or movie blocks to exact times and days of the week.</p>
+          </div>
+          <button onclick="openSlotModal(null)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-lg shadow-sky-500/20">
+            + Schedule New Slot
+          </button>
+        </div>
+
+        <!-- Visual Weekly Broadcast Grid -->
+        <section class="bg-crt-card/70 border border-crt-border rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 bg-crt-bg/80 border-b border-crt-border flex items-center justify-between">
+            <span class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold">Weekly Prime-Time Grid Preview (Click any cell to edit/add)</span>
+            <span class="text-[11px] text-slate-400">Days 0=Mon … 6=Sun</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[780px]">
+              <thead>
+                <tr class="bg-crt-bg text-[11px] font-mono text-slate-400 border-b border-crt-border">
+                  <th class="py-2 px-3 w-20 border-r border-crt-border">TIME</th>
+                  ${DAY_NAMES.map((d, i) => `<th class="py-2 px-2.5 text-center border-r border-crt-border last:border-r-0">${d} <span class="text-slate-600">(${i})</span></th>`).join('')}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-crt-border/60 text-xs">
+                ${sortedTimes.map(time => `
+                  <tr class="hover:bg-crt-bg/40">
+                    <td class="py-2 px-3 font-mono font-semibold text-amber-300 bg-crt-bg/50 border-r border-crt-border align-top">${escapeHtml(time)}</td>
+                    ${[0,1,2,3,4,5,6].map(dayIdx => {
+                      const matching = slots
+                        .map((s, idx) => ({ s, idx }))
+                        .filter(({ s }) => s.start === time && (s.days === 'all' || (Array.isArray(s.days) && s.days.includes(dayIdx))));
+
+                      if (matching.length === 0) {
+                        return `
+                          <td onclick="openSlotModal(null, '${time}', ${dayIdx})"
+                            class="p-1.5 border-r border-crt-border/50 last:border-r-0 align-top cursor-pointer group hover:bg-sky-500/10 transition">
+                            <div class="h-10 rounded-lg border border-dashed border-transparent group-hover:border-sky-500/40 flex items-center justify-center text-[10px] text-slate-600 group-hover:text-sky-400">
+                              + Add
+                            </div>
+                          </td>`;
+                      }
+
+                      return `
+                        <td class="p-1.5 border-r border-crt-border/50 last:border-r-0 align-top space-y-1">
+                          ${matching.map(({ s, idx }) => `
+                            <div onclick="openSlotModal(${idx})"
+                              class="p-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 cursor-pointer transition">
+                              <div class="font-semibold text-white text-[11px] leading-snug line-clamp-2">${escapeHtml(s.label)}</div>
+                              <div class="text-[10px] font-mono text-sky-300 mt-0.5">${escapeHtml(s.minutes)}m · ${escapeHtml(s.order || 'inorder')}</div>
+                            </div>`).join('')}
+                        </td>`;
+                    }).join('')}
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Structured Editable List of All Slots -->
+        <section class="bg-crt-card/70 border border-crt-border rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-mono uppercase tracking-wider text-slate-300 font-semibold">All Configured Slots (${slots.length})</h3>
+          </div>
+          ${slots.length === 0
+            ? '<div class="text-xs text-slate-500 italic py-4 text-center">No fixed slots scheduled. Channel will auto-fill from Dayparts and Sources.</div>'
+            : `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${slots.map((slot, idx) => {
+                  const srcSummary = (slot.sources || []).map(src => {
+                    if (src.type === 'tvshow') return Array.isArray(src.value) ? src.value.join(', ') : src.value;
+                    if (src.type === 'movies') return `Movies${src.genre ? ` (${src.genre})` : ''}`;
+                    return `${src.type}: ${src.value}`;
+                  }).join(' | ');
+
+                  return `
+                    <div class="bg-crt-bg border border-crt-border hover:border-sky-500/50 rounded-xl p-3 flex flex-col justify-between gap-2 transition">
+                      <div class="flex items-start justify-between gap-2">
+                        <div>
+                          <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-bold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">${escapeHtml(slot.start)}</span>
+                            <span class="font-mono text-[11px] text-slate-400">${escapeHtml(slot.minutes)} min</span>
+                            <span class="font-mono text-[10px] text-slate-500">#${escapeHtml(slot.id)}</span>
+                          </div>
+                          <h4 class="text-sm font-bold text-white mt-1.5">${escapeHtml(slot.label)}</h4>
+                          <p class="text-[11px] text-slate-400 mt-0.5">Days: <span class="text-slate-200">${escapeHtml(formatDaysSummary(slot.days))}</span></p>
+                          <p class="text-[11px] text-sky-300/90 mt-0.5 truncate">Source: ${escapeHtml(srcSummary || 'None')}</p>
+                        </div>
+                        <div class="flex flex-col gap-1 shrink-0">
+                          <button onclick="openSlotModal(${idx})" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-crt-elevated hover:bg-sky-500/20 text-sky-300 border border-crt-border">Edit</button>
+                          <button onclick="duplicateSlot(${idx})" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-crt-elevated hover:bg-slate-700 text-slate-300 border border-crt-border">Copy</button>
+                          <button onclick="deleteSlot(${idx})" class="px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-rose-500/20 text-rose-400">Delete</button>
+                        </div>
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>`}
+        </section>
+      `;
+    }
+
+    function openSlotModal(slotIndex, presetTime = '20:00', presetDay = null) {
+      const ch = getActiveChannel();
+      if (!ch) return;
+      state.editingSlotIndex = slotIndex;
+
+      if (slotIndex !== null && ch.slots[slotIndex]) {
+        state.draftSlot = JSON.parse(JSON.stringify(ch.slots[slotIndex]));
+      } else {
+        state.draftSlot = {
+          id: generateHexId(6),
+          label: '',
+          start: presetTime,
+          minutes: 30,
+          days: presetDay !== null ? [presetDay] : 'all',
+          order: 'inorder',
+          sources: [{ type: 'tvshow', value: [''] }],
+          auto: true
+        };
+      }
+
+      document.getElementById('slot-modal-title').textContent = slotIndex !== null
+        ? `Edit Slot: ${state.draftSlot.label || state.draftSlot.id}`
+        : 'Schedule New Fixed Slot';
+
+      renderSlotModalBody();
+      document.getElementById('slot-modal').classList.remove('hidden');
+    }
+
+    function closeSlotModal() {
+      document.getElementById('slot-modal').classList.add('hidden');
+      state.editingSlotIndex = null;
+      state.draftSlot = null;
+    }
+
+    function renderSlotModalBody() {
+      const s = state.draftSlot;
+      if (!s) return;
+      const isAllDays = s.days === 'all';
+      const activeDays = Array.isArray(s.days) ? s.days : [];
+      const firstSrc = (s.sources && s.sources[0]) || { type: 'tvshow', value: [''] };
+      const showNames = firstSrc.type === 'tvshow'
+        ? (Array.isArray(firstSrc.value) ? firstSrc.value.join(', ') : (firstSrc.value || ''))
+        : '';
+
+      document.getElementById('slot-modal-body').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-slate-300 font-medium mb-1">Slot Label / Title</label>
+            <input id="slot-field-label" type="text" value="${escapeHtml(s.label)}" placeholder="e.g. Parks and Recreation"
+              oninput="state.draftSlot.label = this.value"
+              class="w-full bg-crt-bg border border-crt-border rounded-lg px-3 py-2 text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Start Time</label>
+            <input type="time" value="${escapeHtml(s.start)}" onchange="state.draftSlot.start = this.value"
+              class="w-full bg-crt-bg border border-crt-border rounded-lg px-3 py-2 font-mono text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Duration (Minutes)</label>
+            <input type="number" step="5" min="5" max="480" value="${escapeHtml(s.minutes)}"
+              onchange="state.draftSlot.minutes = Number(this.value)"
+              class="w-full bg-crt-bg border border-crt-border rounded-lg px-3 py-2 font-mono text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Episode Order</label>
+            <select onchange="state.draftSlot.order = this.value"
+              class="w-full bg-crt-bg border border-crt-border rounded-lg px-3 py-2 text-white focus:border-sky-500 focus:outline-none">
+              <option value="inorder" ${s.order === 'inorder' ? 'selected' : ''}>inorder (Sequential)</option>
+              <option value="random" ${s.order === 'random' ? 'selected' : ''}>random (Shuffle)</option>
+            </select>
+          </div>
+          <div class="flex items-end pb-2">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" ${s.auto ? 'checked' : ''} onchange="state.draftSlot.auto = this.checked"
+                class="rounded border-slate-600 text-sky-500 bg-crt-bg" />
+              <span class="text-slate-200 font-medium">auto (Auto-advance)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Days Selector -->
+        <div class="bg-crt-bg border border-crt-border rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-200">Active Days</span>
+            <label class="flex items-center gap-1.5 cursor-pointer text-sky-300">
+              <input type="checkbox" ${isAllDays ? 'checked' : ''} onchange="toggleSlotAllDays(this.checked)"
+                class="rounded border-slate-600 text-sky-500 bg-crt-panel" />
+              <span>All Days ("all")</span>
+            </label>
+          </div>
+          ${!isAllDays ? `
+            <div class="grid grid-cols-7 gap-1.5 pt-1">
+              ${DAY_NAMES.map((d, idx) => {
+                const checked = activeDays.includes(idx);
+                return `
+                  <button type="button" onclick="toggleSlotSpecificDay(${idx})"
+                    class="py-1.5 rounded-lg font-mono text-xs border transition ${checked ? 'bg-sky-500 text-slate-950 font-bold border-sky-400' : 'bg-crt-panel text-slate-400 border-crt-border hover:text-white'}">
+                    ${d}
+                  </button>`;
+              }).join('')}
+            </div>` : '<div class="text-[11px] text-slate-400">Airs 7 days a week (Mon–Sun). Uncheck "All Days" to pick specific weekdays.</div>'}
+        </div>
+
+        <!-- Assigned Source -->
+        <div class="bg-crt-bg border border-crt-border rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-200">Assigned Content Source</span>
+            <select onchange="changeDraftSlotSourceType(this.value)"
+              class="bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1 font-mono text-xs text-sky-300">
+              <option value="tvshow" ${firstSrc.type === 'tvshow' ? 'selected' : ''}>tvshow</option>
+              <option value="movies" ${firstSrc.type === 'movies' ? 'selected' : ''}>movies</option>
+              <option value="tvgenre" ${firstSrc.type === 'tvgenre' ? 'selected' : ''}>tvgenre</option>
+            </select>
+          </div>
+
+          ${firstSrc.type === 'tvshow' ? `
+            <div>
+              <label class="block text-slate-400 mb-1">TV Show Title(s) (comma-separated for multiple)</label>
+              <input type="text" value="${escapeHtml(showNames)}" placeholder="e.g. Parks and Recreation"
+                oninput="updateDraftSlotShowNames(this.value)"
+                class="w-full bg-crt-panel border border-crt-border rounded-lg px-3 py-2 text-white focus:border-sky-500 focus:outline-none" />
+            </div>
+          ` : firstSrc.type === 'movies' ? `
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-slate-400 mb-1">Movie Genre (Optional)</label>
+                <input type="text" value="${escapeHtml(firstSrc.genre || '')}" placeholder="e.g. Comedy"
+                  onchange="if(this.value) state.draftSlot.sources[0].genre = this.value; else delete state.draftSlot.sources[0].genre;"
+                  class="w-full bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1.5 text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Years (e.g. 1900-1989)</label>
+                <input type="text" value="${Array.isArray(firstSrc.years) ? firstSrc.years.join('-') : ''}" placeholder="1900-1989"
+                  onchange="updateDraftSlotYears(this.value)"
+                  class="w-full bg-crt-panel border border-crt-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+              </div>
+            </div>
+          ` : `
+            <div>
+              <label class="block text-slate-400 mb-1">TV Genre</label>
+              <input type="text" value="${escapeHtml(firstSrc.value || '')}" placeholder="e.g. Comedy"
+                onchange="state.draftSlot.sources[0].value = this.value"
+                class="w-full bg-crt-panel border border-crt-border rounded-lg px-3 py-2 text-white" />
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function toggleSlotAllDays(checked) {
+      state.draftSlot.days = checked ? 'all' : [0, 1, 2, 3, 4];
+      renderSlotModalBody();
+    }
+
+    function toggleSlotSpecificDay(dayIdx) {
+      if (!Array.isArray(state.draftSlot.days)) state.draftSlot.days = [];
+      const pos = state.draftSlot.days.indexOf(dayIdx);
+      if (pos === -1) state.draftSlot.days.push(dayIdx);
+      else state.draftSlot.days.splice(pos, 1);
+      state.draftSlot.days.sort((a, b) => a - b);
+      renderSlotModalBody();
+    }
+
+    function changeDraftSlotSourceType(newType) {
+      if (newType === 'movies') {
+        state.draftSlot.sources = [{ type: 'movies' }];
+        if (!state.draftSlot.label) state.draftSlot.label = 'Movie at 8';
+      } else if (newType === 'tvgenre') {
+        state.draftSlot.sources = [{ type: 'tvgenre', value: 'Comedy' }];
+      } else {
+        state.draftSlot.sources = [{ type: 'tvshow', value: [state.draftSlot.label || ''] }];
+      }
+      renderSlotModalBody();
+    }
+
+    function updateDraftSlotShowNames(val) {
+      const list = val.split(',').map(s => s.trim()).filter(Boolean);
+      state.draftSlot.sources = [{ type: 'tvshow', value: list }];
+      const labelInput = document.getElementById('slot-field-label');
+      if (labelInput && !labelInput.value && list[0]) {
+        labelInput.value = list[0];
+        state.draftSlot.label = list[0];
+      }
+    }
+
+    function updateDraftSlotYears(val) {
+      const parts = val.split('-').map(n => parseInt(n.trim(), 10)).filter(n => !isNaN(n));
+      if (parts.length === 2) state.draftSlot.sources[0].years = parts;
+      else delete state.draftSlot.sources[0].years;
+    }
+
+    function saveSlotModal() {
+      const ch = getActiveChannel();
+      if (!ch || !state.draftSlot) return;
+      if (!state.draftSlot.label || !state.draftSlot.label.trim()) {
+        // Fallback label from show name
+        const firstVal = state.draftSlot.sources?.[0]?.value;
+        state.draftSlot.label = Array.isArray(firstVal) ? (firstVal[0] || 'Scheduled Slot') : (firstVal || 'Scheduled Slot');
+      }
+      if (!Array.isArray(ch.slots)) ch.slots = [];
+
+      if (state.editingSlotIndex !== null) {
+        ch.slots[state.editingSlotIndex] = state.draftSlot;
+        showToast(`Updated slot "${state.draftSlot.label}"`, 'success');
+      } else {
+        ch.slots.push(state.draftSlot);
+        showToast(`Scheduled "${state.draftSlot.label}"`, 'success');
+      }
+      // Keep slots sorted cleanly by start time
+      ch.slots.sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+      closeSlotModal();
+      renderAll();
+    }
+
+    function duplicateSlot(idx) {
+      const ch = getActiveChannel();
+      if (!ch?.slots?.[idx]) return;
+      const copy = JSON.parse(JSON.stringify(ch.slots[idx]));
+      copy.id = generateHexId(6);
+      copy.start = minutesToTime(timeToMinutes(copy.start) + (Number(copy.minutes) || 30));
+      ch.slots.splice(idx + 1, 0, copy);
+      renderAll();
+      showToast(`Duplicated "${copy.label}" at ${copy.start}`, 'success');
+    }
+
+    function deleteSlot(idx) {
+      const ch = getActiveChannel();
+      if (!ch?.slots?.[idx]) return;
+      const removed = ch.slots.splice(idx, 1)[0];
+      renderAll();
+      showToast(`Removed slot "${removed.label}"`, 'info');
+    }
+
+    // =========================================================================
+    // 10. TAB 4: DAYPARTS EDITOR
+    // =========================================================================
+    function addDaypart() {
+      const ch = getActiveChannel();
+      if (!ch) return;
+      if (!Array.isArray(ch.dayparts)) ch.dayparts = [];
+      ch.dayparts.push({
+        label: 'New Daypart',
+        start: '12:00',
+        end: '15:00',
+        days: 'weekdays',
+        sources: [{ type: 'tvgenre', value: 'Drama' }]
+      });
+      renderAll();
+      showToast('Added new Daypart block', 'success');
+    }
+
+    function removeDaypart(idx) {
+      const ch = getActiveChannel();
+      if (!ch?.dayparts) return;
+      ch.dayparts.splice(idx, 1);
+      renderAll();
+    }
+
+    function updateDaypartField(idx, prop, val) {
+      const ch = getActiveChannel();
+      const dp = ch?.dayparts?.[idx];
+      if (!dp) return;
+      if (val === '' || val === false) {
+        if (['prime', 'not_genres', 'fallback', 'own', 'part'].includes(prop)) delete dp[prop];
+        else dp[prop] = val;
+      } else {
+        dp[prop] = val;
+      }
+      renderEditorHeader();
+    }
+
+    function updateDaypartDaysMode(idx, mode) {
+      const ch = getActiveChannel();
+      const dp = ch?.dayparts?.[idx];
+      if (!dp) return;
+      if (mode === 'custom') dp.days = [5];
+      else dp.days = mode;
+      renderTabContent();
+    }
+
+    function toggleDaypartDay(idx, dayNum) {
+      const ch = getActiveChannel();
+      const dp = ch?.dayparts?.[idx];
+      if (!dp) return;
+      if (!Array.isArray(dp.days)) dp.days = [];
+      const pos = dp.days.indexOf(dayNum);
+      if (pos === -1) dp.days.push(dayNum);
+      else dp.days.splice(pos, 1);
+      dp.days.sort((a, b) => a - b);
+      renderTabContent();
+    }
+
+    function updateDaypartGenreList(idx, prop, rawStr) {
+      const ch = getActiveChannel();
+      const dp = ch?.dayparts?.[idx];
+      if (!dp) return;
+      const items = rawStr.split(',').map(s => s.trim()).filter(Boolean);
+      if (items.length === 0) {
+        delete dp[prop];
+      } else if (prop === 'not_genres') {
+        dp.not_genres = items;
+      } else {
+        // sources or fallback as tvgenre / movies
+        dp[prop] = items.map(val => val.toLowerCase() === 'movies' ? { type: 'movies' } : { type: 'tvgenre', value: val });
+      }
+    }
+
+    function renderDaypartsTab(ch, container) {
+      const dayparts = ch.dayparts || [];
+
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Programming Dayparts (dayparts)</h3>
+            <p class="text-xs text-slate-400">Define time-of-day blocks (Morning News, Daytime Game Shows, Prime Time, Late Night) with genre rules.</p>
+          </div>
+          <button onclick="addDaypart()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/20">
+            + Add Daypart Block
+          </button>
+        </div>
+
+        ${dayparts.length === 0
+          ? `<div class="bg-crt-card/60 border border-crt-border rounded-xl p-8 text-center space-y-2">
+              <div class="text-sm font-semibold text-slate-300">No Dayparts Defined</div>
+              <p class="text-xs text-slate-400 max-w-md mx-auto">This channel uses its primary Sources all day (except during Fixed Slots and Off-Air windows).</p>
+            </div>`
+          : `<div class="space-y-4">
+              ${dayparts.map((dp, idx) => {
+                const daysMode = Array.isArray(dp.days) ? 'custom' : (dp.days || 'all');
+                const sourcesStr = (dp.sources || []).map(s => s.type === 'movies' ? 'movies' : s.value).join(', ');
+                const fallbackStr = (dp.fallback || []).map(s => s.type === 'movies' ? 'movies' : s.value).join(', ');
+                const notGenresStr = (dp.not_genres || []).join(', ');
+
+                return `
+                  <div class="bg-crt-card/80 border ${dp.prime ? 'border-amber-500/40' : 'border-crt-border'} rounded-xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-crt-border/80 pb-2.5">
+                      <div class="flex items-center gap-2.5">
+                        <span class="font-mono text-xs px-2 py-0.5 rounded bg-crt-bg text-sky-300 border border-crt-border">${escapeHtml(dp.start)} – ${escapeHtml(dp.end)}</span>
+                        <input type="text" value="${escapeHtml(dp.label)}" onchange="updateDaypartField(${idx}, 'label', this.value)"
+                          class="bg-transparent border-b border-transparent focus:border-sky-400 text-sm font-bold text-white focus:outline-none" />
+                        ${dp.prime ? '<span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">PRIME TIME</span>' : ''}
+                      </div>
+                      <button onclick="removeDaypart(${idx})" class="px-2.5 py-1 rounded-lg text-xs text-rose-400 hover:bg-rose-500/15">Delete Block</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                      <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Start Time</label>
+                        <input type="time" value="${escapeHtml(dp.start)}" onchange="updateDaypartField(${idx}, 'start', this.value)"
+                          class="w-full bg-crt-bg border border-crt-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+                      </div>
+                      <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">End Time</label>
+                        <input type="time" value="${escapeHtml(dp.end)}" onchange="updateDaypartField(${idx}, 'end', this.value)"
+                          class="w-full bg-crt-bg border border-crt-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+                      </div>
+                      <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Days Rule</label>
+                        <select onchange="updateDaypartDaysMode(${idx}, this.value)"
+                          class="w-full bg-crt-bg border border-crt-border rounded-lg px-2.5 py-1.5 text-white">
+                          <option value="all" ${daysMode === 'all' ? 'selected' : ''}>all (Every Day)</option>
+                          <option value="weekdays" ${daysMode === 'weekdays' ? 'selected' : ''}>weekdays (Mon–Fri)</option>
+                          <option value="custom" ${daysMode === 'custom' ? 'selected' : ''}>Specific Days [0..6]</option>
+                        </select>
+                      </div>
+                      <div class="flex items-end pb-1.5">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                          <input type="checkbox" ${dp.prime ? 'checked' : ''} onchange="updateDaypartField(${idx}, 'prime', this.checked); renderTabContent();"
+                            class="rounded border-slate-600 text-amber-500 bg-crt-bg" />
+                          <span class="text-slate-200 font-medium">Prime-Time Flag (prime)</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    ${daysMode === 'custom' ? `
+                      <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                        <span class="text-[11px] text-slate-400 mr-1">Days:</span>
+                        ${DAY_NAMES.map((d, dIdx) => {
+                          const active = Array.isArray(dp.days) && dp.days.includes(dIdx);
+                          return `
+                            <button type="button" onclick="toggleDaypartDay(${idx}, ${dIdx})"
+                              class="px-2.5 py-1 rounded-md font-mono text-xs border ${active ? 'bg-sky-500 text-slate-950 font-bold border-sky-400' : 'bg-crt-bg text-slate-400 border-crt-border'}">
+                              ${d} (${dIdx})
+                            </button>`;
+                        }).join('')}
+                      </div>` : ''}
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs pt-1">
+                      <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Genres / Sources (comma-separated)</label>
+                        <input type="text" value="${escapeHtml(sourcesStr)}" placeholder="e.g. Comedy, Family or movies"
+                          onchange="updateDaypartGenreList(${idx}, 'sources', this.value)"
+                          class="w-full bg-crt-bg border border-crt-border rounded-lg px-2.5 py-1.5 text-white" />
+                      </div>
+                      <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Fallback Genres (Optional)</label>
+                        <input type="text" value="${escapeHtml(fallbackStr)}" placeholder="e.g. Reality"
+                          onchange="updateDaypartGenreList(${idx}, 'fallback', this.value)"
+                          class="w-full bg-crt-bg border border-crt-border rounded-lg px-2.5 py-1.5 text-white" />
+                      </div>
+                      <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Blocked Genres (not_genres)</label>
+                        <input type="text" value="${escapeHtml(notGenresStr)}" placeholder="e.g. Animation, Children"
+                          onchange="updateDaypartGenreList(${idx}, 'not_genres', this.value)"
+                          class="w-full bg-crt-bg border border-crt-border rounded-lg px-2.5 py-1.5 text-white" />
+                      </div>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>`}
+      `;
+    }
+
+    // =========================================================================
+    // 11. TAB 5: RAW JSON INSPECTOR
+    // =========================================================================
+    function renderJsonTab(ch, container) {
+      const formatted = JSON.stringify(ch, null, 2);
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">Raw Channel JSON Inspector</h3>
+            <p class="text-xs text-slate-400">Edit JSON directly for power-user tweaks or copy this channel object.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="copyChannelJson()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-crt-elevated hover:bg-slate-700 text-slate-200 border border-crt-border">
+              Copy Channel JSON
+            </button>
+            <button onclick="applyRawChannelJson()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950">
+              Apply JSON Changes
+            </button>
+          </div>
+        </div>
+        <textarea id="raw-channel-json-editor" rows="22"
+          class="w-full bg-crt-bg border border-crt-border focus:border-sky-500 rounded-xl p-4 font-mono text-xs text-emerald-300 leading-relaxed focus:outline-none">${escapeHtml(formatted)}</textarea>
+      `;
+    }
+
+    function copyChannelJson() {
+      const el = document.getElementById('raw-channel-json-editor');
+      if (!el) return;
+      el.select();
+      document.execCommand('copy');
+      showToast('Copied channel JSON to clipboard', 'success');
+    }
+
+    function applyRawChannelJson() {
+      const el = document.getElementById('raw-channel-json-editor');
+      if (!el) return;
+      try {
+        const parsed = JSON.parse(el.value);
+        if (!parsed || typeof parsed !== 'object' || !parsed.id) {
+          showToast('Channel JSON must be an object with an "id" field.', 'error');
+          return;
+        }
+        const idx = state.config.channels.findIndex(c => c.id === state.selectedChannelId);
+        if (idx !== -1) {
+          state.config.channels[idx] = parsed;
+          state.selectedChannelId = parsed.id;
+          sortChannelsByNumber();
+          renderAll();
+          showToast('Applied raw JSON updates to channel!', 'success');
+        }
+      } catch (err) {
+        showToast(`Invalid JSON syntax: ${err.message}`, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 12. IMPORT / EXPORT / PRESETS
+    // =========================================================================
+    function togglePresetMenu() {
+      document.getElementById('preset-menu').classList.toggle('hidden');
+    }
+
+    function openImportModal() {
+      document.getElementById('import-textarea').value = '';
+      document.getElementById('import-file-input').value = '';
+      document.getElementById('import-modal').classList.remove('hidden');
+    }
+
+    function closeImportModal() {
+      document.getElementById('import-modal').classList.add('hidden');
+    }
+
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('import-textarea').value = e.target.result;
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmImportText() {
+      const raw = document.getElementById('import-textarea').value;
+      if (!raw.trim()) {
+        showToast('Please select a file or paste JSON first.', 'warn');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.channels)) {
+          showToast('Invalid schema: Expected an object with a "channels" array.', 'error');
+          return;
+        }
+        state.config = parsed;
+        if (!state.config.version) state.config.version = 2;
+        sortChannelsByNumber();
+        state.selectedChannelId = state.config.channels[0]?.id || null;
+        closeImportModal();
+        renderAll();
+        showToast(`Imported ${state.config.channels.length} channels successfully!`, 'success');
+      } catch (err) {
+        showToast(`JSON Parse Error: ${err.message}`, 'error');
+      }
+    }
+
+    function resetToSample() {
+      state.config = JSON.parse(JSON.stringify(SAMPLE_DATA));
+      state.selectedChannelId = state.config.channels[1].id;
+      renderAll();
+      showToast('Reset to Sample Lineup (Channels 2–30)', 'info');
+    }
+
+    function loadBlankConfig() {
+      state.config = {
+        version: 2,
+        channels: [
+          {
+            id: generateHexId(8),
+            number: 2,
+            name: 'TV Guide',
+            type: 'guide',
+            sources: [],
+            dayparts: [],
+            offair: [],
+            slots: [],
+            commercials: false,
+            midroll: false,
+            bumps: false,
+            lineup: 'shuffle',
+            slot: 30,
+            callsign: 'TG'
+          },
+          {
+            id: generateHexId(8),
+            number: 3,
+            name: 'Main Network',
+            type: 'network',
+            sources: [{ type: 'tvgenre', value: 'Comedy' }, { type: 'tvgenre', value: 'Drama' }],
+            dayparts: [],
+            offair: [{ start: '00:00', end: '05:00', days: 'all' }],
+            slots: [],
+            commercials: true,
+            midroll: true,
+            bumps: true,
+            lineup: 'strip',
+            slot: 30,
+            callsign: 'MAIN',
+            offair_style: 'standby'
+          }
+        ]
+      };
+      state.selectedChannelId = state.config.channels[1].id;
+      renderAll();
+      showToast('Loaded clean starter config', 'info');
+    }
+
+    function downloadChannelsJson() {
+      sortChannelsByNumber();
+      const output = JSON.stringify(state.config, null, 2);
+      const blob = new Blob([output], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'channels.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported channels.json!', 'success');
+    }
+
+    // =========================================================================
+    // 13. INITIALIZATION
+    // =========================================================================
+    function renderAll() {
+      renderSidebar();
+      renderEditorHeader();
+      renderTabContent();
+      runValidation();
+    }
+
+    // Close preset dropdown if clicking outside
+    window.addEventListener('click', (e) => {
+      const menu = document.getElementById('preset-menu');
+      if (menu && !menu.classList.contains('hidden') && !e.target.closest('.relative')) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    window.onload = function () {
+      renderAll();
+    };
+  </script>
+</body>
+</html>
