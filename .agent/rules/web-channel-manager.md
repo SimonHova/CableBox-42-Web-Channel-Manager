@@ -34,3 +34,11 @@ trigger: always_on
 - Keep all CSS inside a single `<style>` tag and all JavaScript inside a single `<script>` tag in `channel-manager.html`.
 - Do not introduce external JS frameworks (no React, Vue, Tailwind CLI, or CDN scripts required to function).
 - Before making edits, read the existing `channel-manager.html` in full and modify it directly rather than creating parallel prototype files.
+
+## 4. Reference Sample Data (`userdata/` — READ-ONLY)
+- The `userdata/` directory (specifically `userdata/profiles/`) holds the user's private, live Kodi `script.cablebox42` addon data as sample data to learn from:
+  - `userdata/profiles/daddy/` — user's profile
+  - `userdata/profiles/mommy/` — wife's profile
+  - `userdata/profiles/kids/` — kids' profile
+- All `script.cablebox42` addon data files live there (e.g., `channels.json`, `settings.xml`, `schedules/`, `series.json`, `assign.json`, etc.). Search across those files when needed to look up settings, field formats, or behavior for requested features.
+- **Strictly Read-Only:** Treat everything under `userdata/` as strictly read-only. Never edit, write, or delete files in `userdata/`; the user applies changes manually through the web interface (`channels.json` export).
