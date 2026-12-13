@@ -2,6 +2,8 @@
 
 > **Note for `@SeadogMcGrog` & contributors:** I'm actively building out a lightweight, standalone web-based Channel Manager (`channel-manager.html`) so users can visually inspect and edit their `channels.json` lineup from a desktop or mobile browser without having to navigate Kodi's on-screen menus. Feedback, schema edge-cases, and feature requests are welcome!
 
+## Now [live](https://simonhova.github.io/CableBox-42-Web-Channel-Manager/)!
+
 ### Features
 * **Zero Dependencies & 100% Local:** Runs completely offline in any modern web browser from a single `.html` file—no Python, Node.js, or external servers required.
 * **Visual Prime-Time Grid & Slot Editor:** View weekly time slots across Monday–Sunday and assign shows, durations, and playback order (`inorder` / `random`).
